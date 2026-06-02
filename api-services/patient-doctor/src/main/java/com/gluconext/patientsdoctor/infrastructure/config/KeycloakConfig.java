@@ -3,12 +3,14 @@ package com.gluconext.patientsdoctor.infrastructure.config;
 import org.keycloak.admin.client.Keycloak;
 import org.keycloak.admin.client.KeycloakBuilder;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.context.annotation.Profile;
 
 @Configuration
 @Profile("!test & !integration")
+@ConditionalOnProperty(name = "keycloak.client.enabled", havingValue = "true", matchIfMissing = true)
 public class KeycloakConfig {
 
     @Value("${keycloak.server-url}")

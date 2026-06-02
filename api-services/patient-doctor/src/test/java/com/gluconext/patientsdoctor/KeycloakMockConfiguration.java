@@ -7,13 +7,15 @@ import org.keycloak.admin.client.Keycloak;
 import org.mockito.Mockito;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.context.annotation.Primary;
 import org.springframework.context.annotation.Profile;
 
 @Configuration
-@Profile({"test", "integration"})
+@Profile("test")
 public class KeycloakMockConfiguration {
 
 	@Bean
+	@Primary
 	public Keycloak keycloakAdminClient() {
 		return Mockito.mock(Keycloak.class, withSettings().defaultAnswer(RETURNS_DEEP_STUBS));
 	}
