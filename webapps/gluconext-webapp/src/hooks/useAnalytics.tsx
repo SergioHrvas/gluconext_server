@@ -1,4 +1,4 @@
-import { useAuth } from "@/provider/AuthProvider";
+import { useAuth } from "@/provider/useAuth";
 import { getAnalytics } from "@/services/PatientAnalyticsService";
 import type { AnalyticsArray } from "@/types/Analytics";
 import { useQuery } from "@tanstack/react-query";

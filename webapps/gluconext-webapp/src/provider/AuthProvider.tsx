@@ -1,24 +1,13 @@
-import { createContext, useContext, useEffect, useState, type ReactNode } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import * as AuthService from '@/services/AuthService';
-import type { User } from '@/types/User';
-
-interface AuthContextValue {
-  isAuthenticated: boolean;
-  isLoading: boolean;
-  login: () => Promise<void>;
-  logout: () => Promise<void>;
-  getToken: () => string | undefined;
-  getUser: () => User | undefined;
-}
-
-const AuthContext = createContext<AuthContextValue | undefined>(undefined);
+import { AuthContext } from '@/provider/authContext';
 
 interface AuthProviderProps {
   config: AuthService.AuthConfig;
   children: ReactNode;
 }
 
-function AuthProvider({ config, children }: AuthProviderProps) {
+export function AuthProvider({ config, children }: AuthProviderProps) {
   const [isAuthenticated, setIsAuthenticated] = useState(false);
   const [isLoading, setIsLoading] = useState(true);
 
@@ -27,7 +16,7 @@ function AuthProvider({ config, children }: AuthProviderProps) {
       .then(setIsAuthenticated)
       .catch(() => setIsAuthenticated(false))
       .finally(() => setIsLoading(false));
-  }, [config.url, config.realm, config.clientId]);
+  }, [config]);
 
   const login = async () => {
     await AuthService.login();
@@ -42,7 +31,7 @@ function AuthProvider({ config, children }: AuthProviderProps) {
 
   const getUser = () => AuthService.getUser();
 
-  const value: AuthContextValue = {
+  const value = {
     isAuthenticated,
     isLoading,
     login,
@@ -53,13 +42,3 @@ function AuthProvider({ config, children }: AuthProviderProps) {
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
 }
-
-function useAuth(): AuthContextValue {
-  const context = useContext(AuthContext);
-  if (!context) {
-    throw new Error('useAuth must be used within an AuthProvider');
-  }
-  return context;
-}
-
-export { AuthProvider, useAuth };

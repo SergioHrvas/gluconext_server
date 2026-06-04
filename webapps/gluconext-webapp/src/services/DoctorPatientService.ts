@@ -14,7 +14,7 @@ export async function getDoctorPatients(token: string | undefined) {
       throw new Error("Failed to fetch doctor patients");
     }
     
-  } catch (error){
+  } catch {
     throw new Error("Failed to fetch doctor patients");
   }
 }

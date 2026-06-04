@@ -1,5 +1,5 @@
 import { useEffect } from "react";
-import { useAuth } from "@/provider/AuthProvider";
+import { useAuth } from "@/provider/useAuth";
 import { useNavigate } from "react-router-dom";
 
 export const LoginPage = () => {

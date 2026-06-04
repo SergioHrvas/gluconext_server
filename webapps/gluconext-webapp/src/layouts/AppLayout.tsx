@@ -1,5 +1,5 @@
 import { Navigate, Outlet, useLocation, useNavigate } from "react-router-dom";
-import { useAuth } from "@/provider/AuthProvider";
+import { useAuth } from "@/provider/useAuth";
 import NavMenu from "@/components/NavMenu";
 import { Logo } from "@/components/Logo";
 import { ToastContainer } from "react-toastify";

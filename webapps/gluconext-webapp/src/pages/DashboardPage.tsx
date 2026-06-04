@@ -21,12 +21,10 @@ export const DashboardPage = () => {
 
     const { selectedPatient, selectedStudy, resetPatient, resetStudy, setPatient, setStudy } = usePatientStore();
 
-    const {startDate, endDate}= useMemo<{startDate: string, endDate: string}>(() => {
-        return {
-            startDate: new Date(Date.now() - 1000 * 60 * 30).toISOString(),
-            endDate: new Date().toISOString()
-        }
-    }, []);
+    const [{ startDate, endDate }] = useState(() => ({
+        startDate: new Date(Date.now() - 1000 * 60 * 30).toISOString(),
+        endDate: new Date().toISOString(),
+    }));
 
     const {data: dataPatientData, isLoading: isLoadingPatientData, isError: isErrorPatientData} = usePatientData(selectedPatient?.id ?? '', selectedStudy ?? '', startDate, endDate, ["all"]);
     const lastPatientData = useMemo(

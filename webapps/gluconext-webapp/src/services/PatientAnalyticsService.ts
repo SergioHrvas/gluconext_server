@@ -17,7 +17,7 @@ export async function getAnalytics(token: string | undefined, patientId: string,
             throw new Error("Failed to parse patient analytics");
         }
         return result.data.analytics;
-    } catch (error) {
+    } catch {
         throw new Error("Failed to fetch patient analytics");
     }
 }

@@ -1,7 +1,7 @@
 import { useQuery } from "@tanstack/react-query";
 import type { PatientStudy } from "@/types/StudyPatient";
 import { getDoctorPatients } from "../services/DoctorPatientService";
-import { useAuth } from "@/provider/AuthProvider";
+import { useAuth } from "@/provider/useAuth";
 
 
 const useDoctorPatients = () => {

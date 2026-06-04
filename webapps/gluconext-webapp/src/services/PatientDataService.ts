@@ -23,7 +23,7 @@ export async function getPatientData(token: string | undefined, patientId: strin
             throw new Error("Failed to parse patient data");
         }
         return result.data.data;
-    } catch (error) {
+    } catch {
         throw new Error("Failed to fetch patient data");
     }
 }

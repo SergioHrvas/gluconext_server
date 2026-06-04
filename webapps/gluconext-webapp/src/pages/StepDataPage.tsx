@@ -7,6 +7,7 @@ import { LineChart } from "@mui/x-charts";
 import { toast } from "react-toastify";
 import DateDataListCard from "@/components/DateDataListCard";
 import StudyPatientCard from "@/components/StudyPatientCard";
+import { formatChartAxisTimestamp } from "@/utils/chartAxisValueFormatter";
 
 function isStepPoint(p: DataPoint): p is StepData {
     return p.data_type === "step";
@@ -101,23 +102,7 @@ export const StepDataPage = () => {
         
             <div className="flex flex-col items-center">
             <LineChart
-                xAxis={[{tickLabelInterval: () => true, tickLabelStyle: { angle: -45 }, label: "Fecha", position: "bottom", data: [...lastPatientData].sort((a, b) => a.measured_at - b.measured_at).map((data) => data.measured_at), height: 100, valueFormatter: (value: number, context: any) => {
-                    const date = new Date(value as number);
-                    if (context?.location === 'tick') {
-                      return date.toLocaleTimeString('es-ES', {
-                        hour: '2-digit',
-                        minute: '2-digit',
-                      });
-                    }
-                    return date.toLocaleString('es-ES', {
-                      day: '2-digit',
-                      month: 'short',
-                      year: 'numeric',
-                      hour: '2-digit',
-                      minute: '2-digit',
-                      second: '2-digit',
-                    });
-                  },  }]}
+                xAxis={[{tickLabelInterval: () => true, tickLabelStyle: { angle: -45 }, label: "Fecha", position: "bottom", data: [...lastPatientData].sort((a, b) => a.measured_at - b.measured_at).map((data) => data.measured_at), height: 100, valueFormatter: formatChartAxisTimestamp }]}
                 series={[
                     {
                     data: [...lastPatientData].sort((a, b) => a.measured_at - b.measured_at).map((data) => data.step_count),

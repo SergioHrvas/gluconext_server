@@ -1,5 +1,5 @@
 import type { Patient, Study } from "@/types/StudyPatient";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 
 type PatientWithContext = { patient: Patient };
 
@@ -29,16 +29,17 @@ export function DashboardSelectionCard({
 }: DashboardSelectionCardProps) {
     const [searchText, setSearchText] = useState("");
     const [listOpen, setListOpen] = useState(false);
+    const [prevSelectedPatientId, setPrevSelectedPatientId] = useState<string | null>(
+        selectedPatient?.id ?? null,
+    );
     const blurTimeout = useRef<ReturnType<typeof setTimeout> | null>(null);
     const containerRef = useRef<HTMLDivElement>(null);
 
-    useEffect(() => {
-        if (selectedPatient) {
-            setSearchText(displayName(selectedPatient));
-        } else {
-            setSearchText("");
-        }
-    }, [selectedPatient]);
+    const selectedPatientId = selectedPatient?.id ?? null;
+    if (selectedPatientId !== prevSelectedPatientId) {
+        setPrevSelectedPatientId(selectedPatientId);
+        setSearchText(selectedPatient ? displayName(selectedPatient) : "");
+    }
 
     const filteredPatients = useMemo(() => {
         const q = searchText.toLowerCase().trim();
