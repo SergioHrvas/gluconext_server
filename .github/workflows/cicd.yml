@@ -49,6 +49,23 @@ jobs:
       - name: Verify (tests + package)
         run: chmod +x mvnw && ./mvnw -B verify
 
+      - name: Prepare coverage artifact name
+        id: coverage-artifact
+        if: always()
+        shell: bash
+        run: |
+          slug="${{ matrix.module }}"
+          echo "name=jacoco-${slug//\//-}-${{ github.sha }}" >> "$GITHUB_OUTPUT"
+
+      - name: Upload JaCoCo report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: ${{ steps.coverage-artifact.outputs.name }}
+          path: target/site/jacoco/
+          retention-days: 14
+          if-no-files-found: ignore
+
   carp-webservices:
     name: Gradle (gluconext-carp-webservices)
     runs-on: ubuntu-latest
@@ -102,10 +119,10 @@ jobs:
           pip install -U pip
           pip install -r requirements.txt -r requirements-dev.txt
 
-      - name: Pytest (unitarios)
+      - name: Pytest (unitarios + cobertura)
         run: |
           set +e
-          pytest
+          pytest --cov-report=xml:coverage/coverage.xml
           exit_code=$?
           set -e
           # 5 = no tests collected (p. ej. carp-mirroring sin suite aún)
@@ -114,6 +131,23 @@ jobs:
             exit 0
           fi
           exit "$exit_code"
+
+      - name: Prepare coverage artifact name
+        id: coverage-artifact
+        if: always()
+        shell: bash
+        run: |
+          slug="${{ matrix.package }}"
+          echo "name=pytest-cov-${slug//\//-}-${{ github.sha }}" >> "$GITHUB_OUTPUT"
+
+      - name: Upload coverage report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: ${{ steps.coverage-artifact.outputs.name }}
+          path: coverage/
+          retention-days: 14
+          if-no-files-found: ignore
 
   python-processors-integration:
     name: Python IT (${{ matrix.package }})
@@ -200,8 +234,17 @@ jobs:
         continue-on-error: true
         run: npm run lint
 
-      - name: Test
-        run: npm test
+      - name: Test (coverage)
+        run: npm run test:coverage
+
+      - name: Upload coverage report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: vitest-coverage-${{ github.sha }}
+          path: coverage/
+          retention-days: 14
+          if-no-files-found: ignore
 
       - name: Install Playwright browsers
         run: npx playwright install chromium
