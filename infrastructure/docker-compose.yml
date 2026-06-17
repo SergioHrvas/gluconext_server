@@ -746,6 +746,10 @@ services:
     environment:
       - "GF_SECURITY_ADMIN_USER=${ADMIN_USER}"
       - "GF_SECURITY_ADMIN_PASSWORD=${ADMIN_PASSWORD}"
+      - "GRAFANA_DOMAIN=${GRAFANA_DOMAIN}"
+      - "GF_SERVER_DOMAIN=${GRAFANA_DOMAIN}"
+      - "GF_SERVER_ROOT_URL=https://${GRAFANA_DOMAIN}/grafana/"
+      - "GF_SERVER_SERVE_FROM_SUB_PATH=true"
     image: grafana/grafana:latest
     ports:
       - "${GRAFANA_PORT}:3000"
