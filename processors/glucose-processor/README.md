@@ -1,51 +1,53 @@
+[English](README.md) · [Español](README.es.md)
+
 # glucose-processor
 
-Microservicio que **consume eventos de glucosa cruda** desde RabbitMQ, los **normaliza/persiste** en PostgreSQL y publica el evento de **glucosa procesada** para etapas downstream.
+Microservice that **consumes raw glucose events** from RabbitMQ, **normalizes/persists** them in PostgreSQL, and publishes the **processed glucose** event for downstream stages.
 
-## Que hace
+## What it does
 
-1. Escucha RabbitMQ en la cola `glucose_processing_queue` (routing key esperada `com.gluconext.glucose`).
-2. Valida cada mensaje entrante (`GlucoseMessageDto`) y transforma `payload.value` / `payload.unit` a modelo de dominio.
-3. Persiste el registro en PostgreSQL.
-4. Si la persistencia fue exitosa, publica un evento procesado en `gluconext.events` con routing key `com.gluconext.glucose.processed`. 
-5. Expone API para consulta historica de datos procesados.
+1. Listens to RabbitMQ on the `glucose_processing_queue` queue (expected routing key `com.gluconext.glucose`).
+2. Validates each incoming message (`GlucoseMessageDto`) and maps `payload.value` / `payload.unit` to the domain model.
+3. Persists the record in PostgreSQL.
+4. If persistence succeeds, publishes a processed event to `gluconext.events` with routing key `com.gluconext.glucose.processed`.
+5. Provides an API to retrieve historical processed data.
 
-## Conexiones y stack
+## Connections and stack
 
-| Componente | Uso |
+| Component | Usage |
 |------------|-----|
-| PostgreSQL | Persistencia y consultas de glucosa procesada. |
-| RabbitMQ | Consumo de glucosa cruda y publicacion de glucosa procesada. |
-| FastAPI/Uvicorn | API HTTP y ciclo de vida del servicio. |
-| SQLAlchemy 2 + psycopg2 | Acceso a datos relacional. |
-| Pika | Integracion AMQP. |
+| PostgreSQL | Processed glucose persistence and queries. |
+| RabbitMQ | Consumption of raw glucose and publication of processed glucose. |
+| FastAPI/Uvicorn | HTTP API and service lifecycle. |
+| SQLAlchemy 2 + psycopg2 | Relational data access. |
+| Pika | AMQP integration. |
 
-## Variables de entorno
+## Environment variables
 
-### Base de datos
+### Database
 
-| Variable | Descripcion |
+| Variable | Description |
 |----------|-------------|
-| `DB_USER` | Usuario PostgreSQL |
-| `DB_PASSWORD` | Contrasena PostgreSQL |
-| `DB_HOST` | Host PostgreSQL |
-| `DB_PORT` | Puerto PostgreSQL |
-| `DB_NAME` | Nombre de base |
+| `DB_USER` | PostgreSQL user |
+| `DB_PASSWORD` | PostgreSQL password |
+| `DB_HOST` | PostgreSQL host |
+| `DB_PORT` | PostgreSQL port |
+| `DB_NAME` | Database name |
 
 ### RabbitMQ
 
-| Variable | Descripcion |
+| Variable | Description |
 |----------|-------------|
-| `RABBIT_HOST` | Host del broker |
-| `RABBIT_PORT` | Puerto AMQP |
-| `RABBIT_USER` | Usuario RabbitMQ |
-| `RABBIT_PASSWORD` | Contrasena RabbitMQ |
+| `RABBIT_HOST` | Broker host |
+| `RABBIT_PORT` | AMQP port |
+| `RABBIT_USER` | RabbitMQ user |
+| `RABBIT_PASSWORD` | RabbitMQ password |
 | `EXCHANGE_NAME` | Exchange topic (default: `gluconext.events`) |
-| `QUEUE_NAME` | Cola de consumo (default: `glucose_processing_queue`) |
-| `ROUTING_KEY_INCOMING` | Routing key de entrada (default: `com.gluconext.glucose`) |
-| `ROUTING_KEY_OUTGOING` | Routing key de salida (default: `com.gluconext.glucose.processed`) |
+| `QUEUE_NAME` | Consumer queue (default: `glucose_processing_queue`) |
+| `ROUTING_KEY_INCOMING` | Incoming routing key (default: `com.gluconext.glucose`) |
+| `ROUTING_KEY_OUTGOING` | Outgoing routing key (default: `com.gluconext.glucose.processed`) |
 
-## Ejecucion local
+## Local execution
 
 ```bash
 cd processors/glucose-processor
@@ -57,7 +59,7 @@ export RABBIT_HOST=... RABBIT_PORT=5672 RABBIT_USER=... RABBIT_PASSWORD=...
 python src/main.py
 ```
 
-Servidor HTTP por defecto: `http://0.0.0.0:6010`.
+Default HTTP server: `http://0.0.0.0:6010`.
 
 ## Docker
 
@@ -69,35 +71,35 @@ docker run --rm \
   glucose-processor
 ```
 
-## Comportamiento ante fallos
+## Failure behavior
 
-- Mensaje invalido (`ValidationError`): `nack` sin requeue.
-- Error de persistencia (`GlucoseStoreUnavailable`): `nack` sin requeue.
-- Error RabbitMQ (`MessagingUnavailable` / `AMQPError`): espera 5 segundos y reconecta.
-- Error inesperado en loop principal: se registra y se relanza.
+- Invalid message (`ValidationError`): `nack` without requeue.
+- Persistence error (`GlucoseStoreUnavailable`): `nack` without requeue.
+- RabbitMQ error (`MessagingUnavailable` / `AMQPError`): waits 5 seconds and reconnects.
+- Unexpected error in the main loop: is logged and re-raised.
 
-## API HTTP
+## HTTP API
 
-- `POST /api/data`: consulta registros de glucosa procesada por criterios.
+- `POST /api/data`: queries processed glucose records by criteria.
 
-## Formato de mensajes
+## Message format
 
-### Mensaje de entrada
+### Input message
 
-- Campos relevantes: `patient_id`, `study_id`, `measured_at`, `payload.value`, `payload.unit`.
+- Relevant fields: `patient_id`, `study_id`, `measured_at`, `payload.value`, `payload.unit`.
 
-### Mensaje publicado
+### Published message
 
-- Se publica `glucose_record` en JSON.
+- Publishes `glucose_record` as JSON.
 - Exchange: `gluconext.events`.
 - Routing key: `com.gluconext.glucose.processed`.
 
-## Estructura del codigo (hexagonal)
+## Code structure (hexagonal)
 
-| Capa | Contenido |
+| Layer | Contents |
 |------|-----------|
-| `src/domain` | Modelos, repositorios y excepciones de dominio. |
-| `src/application` | DTOs, mapeadores, servicios y casos de uso. |
-| `src/infrastructure/adapter/entry` | DTOs/mappers/routers FastAPI. |
-| `src/infrastructure/adapter/out` | Config, persistencia SQLAlchemy y RabbitMQ. |
-| `src/infrastructure/scheduler` | Consumo continuo de eventos RabbitMQ. |
+| `src/domain` | Domain models, repositories, and exceptions. |
+| `src/application` | DTOs, mappers, services, and use cases. |
+| `src/infrastructure/adapter/entry` | FastAPI DTOs/mappers/routers. |
+| `src/infrastructure/adapter/out` | Configuration, SQLAlchemy persistence, and RabbitMQ. |
+| `src/infrastructure/scheduler` | Continuous consumption of RabbitMQ events. |

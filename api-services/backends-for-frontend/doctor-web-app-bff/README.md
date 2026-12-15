@@ -1,57 +1,59 @@
+[English](README.md) · [Español](README.es.md)
+
 # doctor-web-app-bff
 
-Backend for Frontend (BFF) para la **aplicacion web del medico**. Proxifica llamadas a Data API Composer, Analytics API Composer, recomendaciones y patient-doctor; autenticacion OAuth2 (Keycloak) con JWT.
+Backend for Frontend (BFF) for the **doctor's web application**. Proxies calls to Data API Composer, Analytics API Composer, recommendations, and patient-doctor; OAuth2 authentication (Keycloak) with JWT.
 
-## Que hace
+## What it does
 
-1. Valida JWT Bearer (resource server OAuth2) contra el realm configurado (`issuer-uri` / JWK).
-2. `POST /api/data-queries` y `POST /api/analytics-queries`: reenvian el cuerpo a los compositores.
-3. `POST /api/recommendations-queries`: reenvia al microservicio de recomendaciones.
-4. `GET /api/my-patients`: usa el `sub` del JWT como medico y llama a patient-doctor.
+1. Validates JWT Bearer (resource server OAuth2) against the configured realm (`issuer-uri` / JWK).
+2. `POST /api/data-queries` and `POST /api/analytics-queries`: forwards the body to the composers.
+3. `POST /api/recommendations-queries`: forwards to the recommendations microservice.
+4. `GET /api/my-patients`: uses the JWT `sub` as the doctor and calls patient-doctor.
 
-## Conexiones y stack
+## Connections and stack
 
-| Componente | Uso |
+| Component | Use |
 |------------|-----|
-| Data API Composer | Datos agregados (`DATA_API_COMPOSER_*`). |
-| Analytics API Composer | Analiticas (`ANALYTICS_API_COMPOSER_*`). |
-| Recomendacion | HTTP (`RECOMMENDATION_*`). |
-| patient-doctor | Pacientes por medico (`PATIENT_DOCTOR_*`). |
-| Keycloak | Emisor JWT (`KEYCLOAK_URL`, `KEYCLOAK_REALM`). |
+| Data API Composer | Aggregated data (`DATA_API_COMPOSER_*`). |
+| Analytics API Composer | Analytics (`ANALYTICS_API_COMPOSER_*`). |
+| Recommendation | HTTP (`RECOMMENDATION_*`). |
+| patient-doctor | Patients by doctor (`PATIENT_DOCTOR_*`). |
+| Keycloak | JWT issuer (`KEYCLOAK_URL`, `KEYCLOAK_REALM`). |
 
-Ver `src/main/resources/application.properties`: las URLs se arman como `http://${HOST}:${PUERTO}` salvo Keycloak (issuer completo).
+See `src/main/resources/application.properties`: URLs are built as `http://${HOST}:${PUERTO}` except for Keycloak (full issuer).
 
-## Variables de entorno
+## Environment variables
 
-Spring Boot mapea variables de entorno a propiedades (relaxed binding). El compose de `infrastructure/` inyecta estas variables al contenedor.
+Spring Boot maps environment variables to properties (relaxed binding). `infrastructure/` Compose injects these variables into the container.
 
-### Servidor
+### Server
 
-| Variable | Descripcion |
+| Variable | Description |
 |----------|-------------|
-| `SERVER_PORT` | Puerto HTTP del BFF (por defecto `9090` en properties). |
+| `SERVER_PORT` | BFF HTTP port (defaults to `9090` in properties). |
 
-### Backends (coinciden con `application.properties`)
+### Backends (match `application.properties`)
 
-| Variable | Propiedad Spring | Descripcion |
-|----------|------------------|-------------|
-| `DATA_API_COMPOSER_HOST`, `DATA_API_COMPOSER_PORT` | `data.api.composer.url` | Host y puerto del Data API Composer (red Docker). |
+| Variable | Spring property | Description |
+|----------|-----------------|-------------|
+| `DATA_API_COMPOSER_HOST`, `DATA_API_COMPOSER_PORT` | `data.api.composer.url` | Data API Composer host and port (Docker network). |
 | `ANALYTICS_API_COMPOSER_HOST`, `ANALYTICS_API_COMPOSER_PORT` | `analytics.api.composer.url` | Analytics API Composer. |
-| `RECOMMENDATION_HOST`, `RECOMMENDATION_PORT` | `recommendation.microservice.url` | Microservicio Python de recomendaciones. |
+| `RECOMMENDATION_HOST`, `RECOMMENDATION_PORT` | `recommendation.microservice.url` | Python recommendations microservice. |
 | `PATIENT_DOCTOR_HOST`, `PATIENT_DOCTOR_PORT` | `patient.doctor.microservice.url` | patient-doctor (Spring). |
 
 ### Keycloak (JWT)
 
-| Variable | Propiedad | Descripcion |
-|----------|-----------|-------------|
-| `KEYCLOAK_URL` | issuer / jwk-set-uri base | URL base del servidor Keycloak (sin `/realms/...`; el properties anade `/realms/${KEYCLOAK_REALM}`). |
-| `KEYCLOAK_REALM` | realm en rutas OIDC | Por defecto realm `Carp` si no se define. |
+| Variable | Property | Description |
+|----------|----------|-------------|
+| `KEYCLOAK_URL` | issuer / jwk-set-uri base | Keycloak server base URL (without `/realms/...`; properties append `/realms/${KEYCLOAK_REALM}`). |
+| `KEYCLOAK_REALM` | realm in OIDC routes | Defaults to realm `Carp` if not defined. |
 
-No uses solo `KEYCLOAK_HOST`/`KEYCLOAK_PORT` salvo que construyas tu mismo las URLs; el proyecto actual espera **`KEYCLOAK_URL`** y **`KEYCLOAK_REALM`**.
+Do not use only `KEYCLOAK_HOST`/`KEYCLOAK_PORT` unless you build the URLs yourself; the current project expects **`KEYCLOAK_URL`** and **`KEYCLOAK_REALM`**.
 
-## Ejecucion local
+## Local execution
 
-Requisitos: JDK 17 y Maven.
+Requirements: JDK 17 and Maven.
 
 ```bash
 cd api-services/backends-for-frontend/doctor-web-app-bff
@@ -66,11 +68,11 @@ export KEYCLOAK_REALM=Carp
 mvn spring-boot:run
 ```
 
-Servidor: `http://localhost:9090` (salvo que cambies `SERVER_PORT`).
+Server: `http://localhost:9090` (unless you change `SERVER_PORT`).
 
 ## Docker (manual)
 
-Los valores de host deben ser los **nombres de servicio** en la red Docker si ejecutas junto al compose del monorepo:
+Host values must be the **service names** on the Docker network if you run alongside the monorepo Compose:
 
 ```bash
 docker build -t doctor-web-app-bff .
@@ -88,24 +90,24 @@ docker run --rm -p 9090:9090 \
   doctor-web-app-bff
 ```
 
-Sustituye `KEYCLOAK_URL` por la URL que los contenedores y el navegador usan como issuer (misma que en `.env` del stack).
+Replace `KEYCLOAK_URL` with the URL that containers and the browser use as the issuer (the same as in the stack `.env`).
 
-## API HTTP
+## HTTP API
 
-| Metodo | Ruta | Descripcion |
+| Method | Route | Description |
 |--------|------|-------------|
-| `POST` | `/api/data-queries` | `RequestData` (`patientId`, `studyId`, fechas, `dataTypes`). |
-| `POST` | `/api/analytics-queries` | `RequestAnalytics` (fechas, `analyticsTypes`). |
+| `POST` | `/api/data-queries` | `RequestData` (`patientId`, `studyId`, dates, `dataTypes`). |
+| `POST` | `/api/analytics-queries` | `RequestAnalytics` (dates, `analyticsTypes`). |
 | `POST` | `/api/recommendations-queries` | `RequestRecommendation`. |
-| `GET` | `/api/my-patients` | Sin cuerpo; JWT obligatorio. |
+| `GET` | `/api/my-patients` | No body; JWT required. |
 
-Cabecera `Authorization: Bearer <JWT>` en rutas protegidas.
+`Authorization: Bearer <JWT>` header on protected routes.
 
-## Estructura del codigo
+## Code structure
 
-| Ubicacion | Contenido |
+| Location | Contents |
 |-----------|-----------|
 | `.../controller` | `ApiController` (WebFlux). |
-| `.../dto` | Records de peticion. |
-| `.../config` | Seguridad, OAuth2 JWT. |
-| `src/main/resources/application.properties` | Plantillas de URLs y OAuth2 resource server. |
+| `.../dto` | Request records. |
+| `.../config` | Security, OAuth2 JWT. |
+| `src/main/resources/application.properties` | URL templates and OAuth2 resource server. |

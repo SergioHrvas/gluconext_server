@@ -1,60 +1,62 @@
+[English](README.md) · [Español](README.es.md)
+
 # glucose-weight-linear-analytics
 
-Microservicio de analitica que **consume glucosa procesada/redondeada**, consulta una ventana reciente de datos y calcula una **prediccion lineal ponderada** para publicar y persistir resultados.
+Analytics microservice that **consumes processed/rounded glucose**, queries a recent data window, and calculates a **weighted linear prediction** to publish and persist results.
 
-## Que hace
+## What it does
 
-1. Escucha RabbitMQ en `analytics_queue` (routing key entrante `com.gluconext.glucose_rounded.processed`).
-2. Consulta al Data API Composer los datos de glucosa de las ultimas 2 horas para `study_id` y `patient_id`.
-3. Si hay al menos 8 lecturas, toma las 8 mas recientes y ejecuta `predict_linear_glucose`, un modelo lineal ponderado entrenado con datos de glucosa.
-4. Persiste el analitico con `predicted_at = now + 30 minutos`.
-5. Publica evento analitico en RabbitMQ con routing key `com.gluconext.prediction_analytics`.
+1. Listens to RabbitMQ on `analytics_queue` (incoming routing key `com.gluconext.glucose_rounded.processed`).
+2. Queries Data API Composer for glucose data from the last 2 hours for `study_id` and `patient_id`.
+3. If there are at least 8 readings, takes the 8 most recent and runs `predict_linear_glucose`, a weighted linear model trained on glucose data.
+4. Persists the analytics record with `predicted_at = now + 30 minutes`.
+5. Publishes an analytics event to RabbitMQ with routing key `com.gluconext.prediction_analytics`.
 
-## Conexiones y stack
+## Connections and stack
 
-| Componente | Uso |
+| Component | Usage |
 |------------|-----|
-| RabbitMQ | Consumo de glucosa procesada y publicacion de analiticos. |
-| PostgreSQL | Persistencia/consulta de analiticos. |
-| Data API Composer (HTTP) | Fuente de datos historicos para prediccion. |
-| FastAPI/Uvicorn | API HTTP y ciclo de vida del proceso. |
-| SQLAlchemy 2 + psycopg2 | Persistencia relacional. |
-| Pika + httpx | Integracion AMQP y HTTP. |
+| RabbitMQ | Consumption of processed glucose and publication of analytics. |
+| PostgreSQL | Analytics persistence/retrieval. |
+| Data API Composer (HTTP) | Source of historical data for prediction. |
+| FastAPI/Uvicorn | HTTP API and process lifecycle. |
+| SQLAlchemy 2 + psycopg2 | Relational persistence. |
+| Pika + httpx | AMQP and HTTP integration. |
 
-## Variables de entorno
+## Environment variables
 
-### Base de datos
+### Database
 
-| Variable | Descripcion |
+| Variable | Description |
 |----------|-------------|
-| `DB_USER` | Usuario PostgreSQL |
-| `DB_PASSWORD` | Contrasena PostgreSQL |
-| `DB_HOST` | Host PostgreSQL |
-| `DB_PORT` | Puerto PostgreSQL |
-| `DB_NAME` | Nombre de base |
+| `DB_USER` | PostgreSQL user |
+| `DB_PASSWORD` | PostgreSQL password |
+| `DB_HOST` | PostgreSQL host |
+| `DB_PORT` | PostgreSQL port |
+| `DB_NAME` | Database name |
 
 ### RabbitMQ
 
-| Variable | Descripcion |
+| Variable | Description |
 |----------|-------------|
-| `RABBIT_HOST` | Host del broker |
-| `RABBIT_PORT` | Puerto AMQP |
-| `RABBIT_USER` | Usuario RabbitMQ |
-| `RABBIT_PASSWORD` | Contrasena RabbitMQ |
+| `RABBIT_HOST` | Broker host |
+| `RABBIT_PORT` | AMQP port |
+| `RABBIT_USER` | RabbitMQ user |
+| `RABBIT_PASSWORD` | RabbitMQ password |
 | `EXCHANGE_NAME` | Exchange topic (default: `gluconext.events`) |
-| `QUEUE_NAME` | Cola de consumo (default: `analytics_queue`) |
-| `ROUTING_KEY_INCOMING` | Routing key de entrada (default: `com.gluconext.glucose_rounded.processed`) |
-| `ROUTING_KEY_OUTGOING` | Routing key de salida (default: `com.gluconext.prediction_analytics`) |
+| `QUEUE_NAME` | Consumer queue (default: `analytics_queue`) |
+| `ROUTING_KEY_INCOMING` | Incoming routing key (default: `com.gluconext.glucose_rounded.processed`) |
+| `ROUTING_KEY_OUTGOING` | Outgoing routing key (default: `com.gluconext.prediction_analytics`) |
 
 ### Data API Composer
 
-| Variable | Descripcion |
+| Variable | Description |
 |----------|-------------|
-| `DATA_API_COMPOSER_HOST` | Host de API externa de datos |
-| `DATA_API_COMPOSER_PORT` | Puerto de API externa |
-| `API_TIMEOUT_SECONDS` | Timeout HTTP (default: `10.0`) |
+| `DATA_API_COMPOSER_HOST` | External data API host |
+| `DATA_API_COMPOSER_PORT` | External API port |
+| `API_TIMEOUT_SECONDS` | HTTP timeout (default: `10.0`) |
 
-## Ejecucion local
+## Local execution
 
 ```bash
 cd analytics/glucose-weight-linear-analytics
@@ -67,7 +69,7 @@ export DATA_API_COMPOSER_HOST=... DATA_API_COMPOSER_PORT=...
 python src/main.py
 ```
 
-Servidor HTTP por defecto: `http://0.0.0.0:6010`.
+Default HTTP server: `http://0.0.0.0:6010`.
 
 ## Docker
 
@@ -80,38 +82,38 @@ docker run --rm \
   glucose-weight-linear-analytics
 ```
 
-## Comportamiento ante fallos
+## Failure behavior
 
-- Mensaje invalido (`ValidationError`): `nack` sin requeue.
-- Menos de 8 lecturas en ventana: no publica ni persiste.
-- Insercion no realizada (duplicado u otra condicion de repositorio): no publica y deja traza informativa.
-- Error de persistencia (`AnalyticsStoreUnavailable`): `nack` sin requeue.
-- Error RabbitMQ (`MessagingUnavailable` / `AMQPError`): espera 5 segundos y reconecta.
-- Error inesperado en loop principal: se registra y se relanza.
+- Invalid message (`ValidationError`): `nack` without requeue.
+- Fewer than 8 readings in the window: does not publish or persist.
+- Insertion not performed (duplicate or another repository condition): does not publish and logs an informational trace.
+- Persistence error (`AnalyticsStoreUnavailable`): `nack` without requeue.
+- RabbitMQ error (`MessagingUnavailable` / `AMQPError`): waits 5 seconds and reconnects.
+- Unexpected error in the main loop: is logged and re-raised.
 
-## API HTTP
+## HTTP API
 
-- `POST /api/analytics-queries`: consulta analiticos (`404` si no hay datos).
+- `POST /api/analytics-queries`: queries analytics (`404` if no data is found).
 
-## Formato de mensajes
+## Message format
 
-### Mensaje de entrada
+### Input message
 
-- Campos: `patient_id`, `study_id`.
+- Fields: `patient_id`, `study_id`.
 
-### Mensaje publicado
+### Published message
 
-- JSON con: `analytic_id`, `study_id`, `patient_id`, `predicted_value`, `predicted_at`, `analytics_type`.
+- JSON containing: `analytic_id`, `study_id`, `patient_id`, `predicted_value`, `predicted_at`, `analytics_type`.
 - Exchange: `gluconext.events`.
 - Routing key: `com.gluconext.prediction_analytics`.
 
-## Estructura del codigo (hexagonal)
+## Code structure (hexagonal)
 
-| Capa | Contenido |
+| Layer | Contents |
 |------|-----------|
-| `src/domain` | Modelo lineal, modelos de dominio y contratos. |
-| `src/application` | Servicio de prediccion y casos de uso. |
-| `src/infrastructure/adapter/entry` | Endpoints FastAPI de consulta. |
-| `src/infrastructure/adapter/out/http` | Integracion HTTP con Data API Composer. |
-| `src/infrastructure/adapter/out/persistence` | Persistencia SQLAlchemy de analiticos. |
-| `src/infrastructure/adapter/out/rabbit` | Publicacion/consumo RabbitMQ. |
+| `src/domain` | Linear model, domain models, and contracts. |
+| `src/application` | Prediction service and use cases. |
+| `src/infrastructure/adapter/entry` | FastAPI query endpoints. |
+| `src/infrastructure/adapter/out/http` | HTTP integration with Data API Composer. |
+| `src/infrastructure/adapter/out/persistence` | SQLAlchemy analytics persistence. |
+| `src/infrastructure/adapter/out/rabbit` | RabbitMQ publication/consumption. |

@@ -1,50 +1,52 @@
+[English](README.md) · [Español](README.es.md)
+
 # glucose-rounded-processor
 
-Microservicio que **consume eventos de glucosa**, redondea la marca temporal a intervalos de 15 minutos, **persiste** el resultado y publica eventos de **glucosa redondeada procesada**.
+Microservice that **consumes glucose events**, rounds the timestamp to 15-minute intervals, **persists** the result, and publishes **processed rounded glucose** events.
 
-## Que hace
+## What it does
 
-1. Escucha RabbitMQ en la cola `glucose_rounded_processing_queue` (routing key esperada `com.gluconext.glucose`).
-2. Valida cada mensaje y transforma `payload.value` / `payload.unit` al modelo de dominio.
-3. Calcula `measured_at_rounded` al cuarto de hora mas cercano.
-4 Persiste el registro en PostgreSQL y publica evento procesado con routing key `com.gluconext.glucose_rounded.processed`.
+1. Listens to RabbitMQ on the `glucose_rounded_processing_queue` queue (expected routing key `com.gluconext.glucose`).
+2. Validates each message and maps `payload.value` / `payload.unit` to the domain model.
+3. Calculates `measured_at_rounded` by rounding to the nearest quarter hour.
+4 Persists the record in PostgreSQL and publishes a processed event with routing key `com.gluconext.glucose_rounded.processed`.
 
-## Conexiones y stack
+## Connections and stack
 
-| Componente | Uso |
+| Component | Usage |
 |------------|-----|
-| PostgreSQL | Persistencia y consulta de glucosa redondeada. |
-| RabbitMQ | Consumo de glucosa y publicacion de glucosa redondeada procesada. |
-| FastAPI/Uvicorn | API HTTP y gestion del ciclo de vida. |
-| SQLAlchemy 2 + psycopg2 | Persistencia relacional. |
-| Pika | Cliente AMQP. |
+| PostgreSQL | Rounded glucose persistence and retrieval. |
+| RabbitMQ | Consumption of glucose and publication of processed rounded glucose. |
+| FastAPI/Uvicorn | HTTP API and lifecycle management. |
+| SQLAlchemy 2 + psycopg2 | Relational persistence. |
+| Pika | AMQP client. |
 
-## Variables de entorno
+## Environment variables
 
-### Base de datos
+### Database
 
-| Variable | Descripcion |
+| Variable | Description |
 |----------|-------------|
-| `DB_USER` | Usuario PostgreSQL |
-| `DB_PASSWORD` | Contrasena PostgreSQL |
-| `DB_HOST` | Host PostgreSQL |
-| `DB_PORT` | Puerto PostgreSQL |
-| `DB_NAME` | Nombre de base |
+| `DB_USER` | PostgreSQL user |
+| `DB_PASSWORD` | PostgreSQL password |
+| `DB_HOST` | PostgreSQL host |
+| `DB_PORT` | PostgreSQL port |
+| `DB_NAME` | Database name |
 
 ### RabbitMQ
 
-| Variable | Descripcion |
+| Variable | Description |
 |----------|-------------|
-| `RABBIT_HOST` | Host del broker |
-| `RABBIT_PORT` | Puerto AMQP |
-| `RABBIT_USER` | Usuario RabbitMQ |
-| `RABBIT_PASSWORD` | Contrasena RabbitMQ |
+| `RABBIT_HOST` | Broker host |
+| `RABBIT_PORT` | AMQP port |
+| `RABBIT_USER` | RabbitMQ user |
+| `RABBIT_PASSWORD` | RabbitMQ password |
 | `EXCHANGE_NAME` | Exchange topic (default: `gluconext.events`) |
-| `QUEUE_NAME` | Cola de consumo (default: `glucose_rounded_processing_queue`) |
-| `ROUTING_KEY_INCOMING` | Routing key de entrada (default: `com.gluconext.glucose`) |
-| `ROUTING_KEY_OUTGOING` | Routing key de salida (default: `com.gluconext.glucose_rounded.processed`) |
+| `QUEUE_NAME` | Consumer queue (default: `glucose_rounded_processing_queue`) |
+| `ROUTING_KEY_INCOMING` | Incoming routing key (default: `com.gluconext.glucose`) |
+| `ROUTING_KEY_OUTGOING` | Outgoing routing key (default: `com.gluconext.glucose_rounded.processed`) |
 
-## Ejecucion local
+## Local execution
 
 ```bash
 cd processors/glucose-rounded-processor
@@ -56,7 +58,7 @@ export RABBIT_HOST=... RABBIT_PORT=5672 RABBIT_USER=... RABBIT_PASSWORD=...
 python src/main.py
 ```
 
-Servidor HTTP por defecto: `http://0.0.0.0:6010`.
+Default HTTP server: `http://0.0.0.0:6010`.
 
 ## Docker
 
@@ -68,35 +70,35 @@ docker run --rm \
   glucose-rounded-processor
 ```
 
-## Comportamiento ante fallos
+## Failure behavior
 
-- Mensaje invalido (`ValidationError`): `nack` sin requeue.
-- Error de persistencia (`GlucoseRoundedStoreUnavailable`): `nack` sin requeue.
-- Error RabbitMQ (`MessagingUnavailable` / `AMQPError`): espera 5 segundos y reconecta.
-- Error inesperado en loop principal: se registra y se relanza.
+- Invalid message (`ValidationError`): `nack` without requeue.
+- Persistence error (`GlucoseRoundedStoreUnavailable`): `nack` without requeue.
+- RabbitMQ error (`MessagingUnavailable` / `AMQPError`): waits 5 seconds and reconnects.
+- Unexpected error in the main loop: is logged and re-raised.
 
-## API HTTP
+## HTTP API
 
-- `POST /api/data`: consulta registros de glucosa redondeada procesada por criterios.
+- `POST /api/data`: queries processed rounded glucose records by criteria.
 
-## Formato de mensajes
+## Message format
 
-### Mensaje de entrada
+### Input message
 
-- Campos relevantes: `patient_id`, `study_id`, `measured_at`, `payload.value`, `payload.unit`.
+- Relevant fields: `patient_id`, `study_id`, `measured_at`, `payload.value`, `payload.unit`.
 
-### Mensaje publicado
+### Published message
 
-- Se publica `glucose_record` en JSON
+- Publishes `glucose_record` as JSON
 - Exchange: `gluconext.events`.
 - Routing key: `com.gluconext.glucose_rounded.processed`.
 
-## Estructura del codigo (hexagonal)
+## Code structure (hexagonal)
 
-| Capa | Contenido |
+| Layer | Contents |
 |------|-----------|
-| `src/domain` | Modelos, repositorios, utilidades y excepciones. |
-| `src/application` | DTOs, mapeadores, servicios y casos de uso. |
-| `src/infrastructure/adapter/entry` | Endpoints FastAPI de consulta. |
-| `src/infrastructure/adapter/out` | Config, repositorio SQLAlchemy y RabbitMQ. |
-| `src/infrastructure/scheduler` | Bucle de consumo RabbitMQ con reintentos. |
+| `src/domain` | Models, repositories, utilities, and exceptions. |
+| `src/application` | DTOs, mappers, services, and use cases. |
+| `src/infrastructure/adapter/entry` | FastAPI query endpoints. |
+| `src/infrastructure/adapter/out` | Configuration, SQLAlchemy repository, and RabbitMQ. |
+| `src/infrastructure/scheduler` | RabbitMQ consumption loop with retries. |

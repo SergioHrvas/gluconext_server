@@ -1,24 +1,25 @@
+[English](README.md) · [Español](README.es.md)
+
 # API Composers
 
-Este directorio contiene los servicios que componen y agregan respuestas de multiples processors/analytics en un unico endpoint para los BFFs.
+This directory contains services that compose and aggregate responses from multiple processors/analytics into a single endpoint for the BFFs.
 
-## Servicios disponibles
+## Available services
 
-- `data-api-composer`: agrega datos crudos de processors de data.
-- `analytics-api-composer`: agrega resultados de microservicios de analytics.
+- `data-api-composer`: aggregates raw data from data processors.
+- `analytics-api-composer`: aggregates results from analytics microservices.
 
-## Arquitectura
+## Architecture
 
-Ambos servicios siguen un patron similar:
+Both services follow a similar pattern:
 
-1. Reciben una busqueda por HTTP (`POST`).
-2. Mapean el request hacia un criterio de dominio.
-3. Recorren la configuracion de processors (`application.properties`).
-4. Llaman por HTTP a cada processor solicitado.
-5. Unifican la respuesta en una lista de objetos JSON.
+1. Receive an HTTP query (`POST`).
+2. Map the request to a domain criterion.
+3. Iterate through the processor configuration (`application.properties`).
+4. Call each requested processor over HTTP.
+5. Combine the response into a list of JSON objects.
 
-
-## Documentacion especifica
+## Specific documentation
 
 - [`data-api-composer/README.md`](./data-api-composer/README.md)
 - [`analytics-api-composer/README.md`](./analytics-api-composer/README.md)

@@ -1,52 +1,54 @@
-# Infraestructura (Docker Compose)
+[English](README.md) · [Español](README.es.md)
 
-Orquestación del ecosistema GlucoNext/CARP del monorepo: servicios Spring, Python, TimescaleDB, RabbitMQ, Keycloak, BFFs, webapps y monitorización.
+# Infrastructure (Docker Compose)
 
-## Estructura (relativa a `infrastructure/`)
+Orchestration for the monorepo's GlucoNext/CARP ecosystem: Spring and Python services, TimescaleDB, RabbitMQ, Keycloak, BFFs, web apps, and monitoring.
+
+## Structure (relative to `infrastructure/`)
 
 ```
 infrastructure/
-├── docker-compose.yml        # Servicios y perfiles Compose
-├── docker-compose.swarm.yml  # Overlay Swarm: réplicas, placement, rolling updates
-├── deployment.sh             # Compose clásico o Swarm (-s)
-├── .env                  # Variables (no commitear; copiar desde .env.example)
-├── .env.example          # Plantilla de variables
+├── docker-compose.yml        # Compose services and profiles
+├── docker-compose.swarm.yml  # Swarm overlay: replicas, placement, rolling updates
+├── deployment.sh             # Classic Compose or Swarm (-s)
+├── .env                  # Variables (do not commit; copy from .env.example)
+├── .env.example          # Variables template
 ├── deployment/           # init SQL, RabbitMQ, Keycloak import, Prometheus/Grafana
 └── README.md
 ```
 
-**Contextos de build** (rutas en `docker-compose.yml`): `../carp-services/`, `../api-services/`, `../processors/`, `../analytics/`, `../recommendation/`, `../webapps/`, etc. El repositorio debe cloning el monorepo completo o alinear esas carpetas con el `context` de cada servicio.
+**Build contexts** (paths in `docker-compose.yml`): `../carp-services/`, `../api-services/`, `../processors/`, `../analytics/`, `../recommendation/`, `../webapps/`, etc. The repository must clone the complete monorepo or align those folders with each service's `context`.
 
-## Requisitos
+## Requirements
 
-- Docker y plugin Compose v2
-- Red y volúmenes: el script `deployment.sh` crea la red `carp-${PROFILE}` y volúmenes externos con sufijo `-${PROFILE}` (ver sección *Perfil*).
-- Fichero `.env` en este directorio (ver `.env.example`).
+- Docker and the Compose v2 plugin
+- Network and volumes: the `deployment.sh` script creates the `carp-${PROFILE}` network and external volumes with the `-${PROFILE}` suffix (see *Profile* section).
+- `.env` file in this directory (see `.env.example`).
 
-## Puesta en marcha
+## Getting started
 
-### Modo Compose (desarrollo local)
+### Compose mode (local development)
 
 ```bash
 cd infrastructure
 cp .env.example .env
-# Editar .env: KC_URL, credenciales, host/puertos según tu máquina
+# Edit .env: KC_URL, credentials, host/ports for your machine
 ./deployment.sh
 ```
 
-### Modo Swarm (réplicas y alta disponibilidad)
+### Swarm mode (replicas and high availability)
 
-Swarm permite escalar servicios sin estado (BFFs, compositores, webapps, procesadores RabbitMQ, etc.) con varias réplicas. Las bases de datos, RabbitMQ y Keycloak permanecen en **1 réplica**.
+Swarm can scale stateless services (BFFs, composers, web apps, RabbitMQ processors, etc.) to multiple replicas. Databases, RabbitMQ, and Keycloak remain at **1 replica**.
 
 ```bash
 cd infrastructure
 cp .env.example .env
-# Ajustar *_REPLICAS en .env (ver .env.example)
-./deployment.sh -s          # inicializa Swarm si hace falta y despliega el stack
-./deployment.sh -rs         # elimina el stack, reconstruye imágenes y vuelve a desplegar
+# Adjust *_REPLICAS in .env (see .env.example)
+./deployment.sh -s          # initializes Swarm if needed and deploys the stack
+./deployment.sh -rs         # removes the stack, rebuilds images, and deploys again
 ```
 
-Comandos útiles:
+Useful commands:
 
 ```bash
 docker stack services gluconext-${PROFILE}
@@ -54,82 +56,82 @@ docker service scale gluconext-${PROFILE}_doctor-web-app-bff=3
 docker service logs -f gluconext-${PROFILE}_doctor-web-app-bff
 ```
 
-**Migración desde Compose clásico:** si ya tenías la red `carp-${PROFILE}` como `bridge`, elimínala y deja que `deployment.sh -s` cree una red `overlay` attachable (los volúmenes nombrados se conservan).
+**Migration from classic Compose:** if you already had the `carp-${PROFILE}` network as `bridge`, remove it and let `deployment.sh -s` create an attachable `overlay` network (named volumes are preserved).
 
-**Varios nodos:** las imágenes deben existir en cada nodo (registry privado o `docker save`/`load`). El volumen bind de `carp-ws` (`/data/carp/storage/`) exige almacenamiento compartido o `CAWS_REPLICAS=1`.
+**Multiple nodes:** images must exist on each node (private registry or `docker save`/`load`). The `carp-ws` bind volume (`/data/carp/storage/`) requires shared storage or `CAWS_REPLICAS=1`.
 
-Reconstruir imágenes y levantar de cero (también elimina contenedores/imágenes listados en el script si usas `-r`):
+Rebuild images and start from scratch (also removes containers/images listed in the script if you use `-r`):
 
 ```bash
 ./deployment.sh -r
 ./deployment.sh
 ```
 
-## Perfil `PROFILE` (en `.env`)
+## `PROFILE` profile (in `.env`)
 
-- **`deployment.sh` hace `source .env` y exige `PROFILE`**: se usa para nombres de **red** (`carp-${PROFILE}`), **volúmenes** (`postgres-${PROFILE}`, `rabbitmq-${PROFILE}`, …) y **proyecto** de Compose (`-p gluconext-${PROFILE}`).
-- **Perfiles de servicios** de Compose (no confundir con la variable): en el YAML, servicios usan `profiles: [local, production]` o `base` (Keycloak). El comando del script es `docker compose --profile "${PROFILE}"`, así que **`PROFILE` en `.env` debe ser un perfil que exista en el compose** (p. ej. `local` o `production`).
+- **`deployment.sh` runs `source .env` and requires `PROFILE`**: it is used for network names (`carp-${PROFILE}`), volumes (`postgres-${PROFILE}`, `rabbitmq-${PROFILE}`, …), and the Compose project (`-p gluconext-${PROFILE}`).
+- **Compose service profiles** (do not confuse these with the variable): in the YAML, services use `profiles: [local, production]` or `base` (Keycloak). The script command is `docker compose --profile "${PROFILE}"`, so **`PROFILE` in `.env` must be a profile that exists in the Compose file** (e.g. `local` or `production`).
 
-Recomendación: `PROFILE=local` en desarrollo; en otro entorno, otro valor **solo si** has creado la red/volúmenes y usas el mismo `PROFILE` al desplegar.
+Recommendation: `PROFILE=local` for development; in another environment, use another value **only if** you have created the network/volumes and use the same `PROFILE` when deploying.
 
-## Variables importantes (`.env`)
+## Important variables (`.env`)
 
-| Grupo | Ejemplos | Uso |
+| Group | Examples | Use |
 |--------|----------|-----|
-| Identidad / admin | `ADMIN_USER`, `ADMIN_PASSWORD` | Postgres, Rabbit, Grafana, etc. |
-| Keycloak / JWT | `KC_URL`, `KC_PORT`, `KC_REALM`, `KEYCLOAK_ADMIN_*` | Issuer de los BFF, admin API en patient-doctor |
-| RabbitMQ | `RABBIT_HOST`, `RABBIT_PORT` | Encajan con `docker-compose` (`rabbitmq` / `5672` en red Docker) |
-| Compositores | `DATA_API_COMPOSER_HOST`, `DATA_API_COMPOSER_PORT`, `ANALYTICS_API_COMPOSER_*` | URLs que montan los BFF (`http://host:puerto`) |
-| Microservicios | `RECOMMENDATION_HOST`, `RECOMMENDATION_PORT`, `PATIENT_DOCTOR_*` | BFF doctor/patient y compose |
-| CORS | `CORS_ALLOWED_ORIGIN_PATTERNS` | BFFs (lista separada por comas) |
-| Puertos **host** | `CAWS_PORT`, `DOCTOR_WEB_APP_BFF_PORT`, `PORTAL_PORT`, `MAILHOG_*`, … | Publicación `host:contenedor` |
+| Identity / admin | `ADMIN_USER`, `ADMIN_PASSWORD` | Postgres, Rabbit, Grafana, etc. |
+| Keycloak / JWT | `KC_URL`, `KC_PORT`, `KC_REALM`, `KEYCLOAK_ADMIN_*` | BFF issuer, admin API in patient-doctor |
+| RabbitMQ | `RABBIT_HOST`, `RABBIT_PORT` | Match `docker-compose` (`rabbitmq` / `5672` on the Docker network) |
+| Composers | `DATA_API_COMPOSER_HOST`, `DATA_API_COMPOSER_PORT`, `ANALYTICS_API_COMPOSER_*` | URLs used by BFFs (`http://host:puerto`) |
+| Microservices | `RECOMMENDATION_HOST`, `RECOMMENDATION_PORT`, `PATIENT_DOCTOR_*` | Doctor/patient BFF and Compose |
+| CORS | `CORS_ALLOWED_ORIGIN_PATTERNS` | BFFs (comma-separated list) |
+| **Host** ports | `CAWS_PORT`, `DOCTOR_WEB_APP_BFF_PORT`, `PORTAL_PORT`, `MAILHOG_*`, … | `host:contenedor` publishing |
 
-Lista orientativa completa: copia `.env.example` y ajusta; no dupliques secretos en documentación.
+Approximate complete list: copy `.env.example` and adjust; do not duplicate secrets in documentation.
 
-## Acceso rápido (puertos por defecto en `.env.example`)
+## Quick access (default ports in `.env.example`)
 
-Los valores reales dependen de tu `.env`:
+Actual values depend on your `.env`:
 
-- **CARP WebServices**: `CAWS_URL` / puerto `CAWS_PORT` (p. ej. 8087).
-- **Keycloak**: URL pública `KC_URL` (debe coincidir con el **issuer** que ven los clientes y los JWT).
-- **Mailhog UI**: `MAILHOG_UI_PORT` (p. ej. 8025).
-- **RabbitMQ management**: `RABBIT_MANAGEMENT_PORT` (p. ej. 15672).
-- **Postgres CARP (host)**: `CARP_POSTGRES_PUBLIC_PORT` → contenedor escucha en `POSTGRES_PORT` (5432).
-- **Doctor BFF**: `DOCTOR_WEB_APP_BFF_PORT` → contenedor `9090`.
-- **Portal**: `PORTAL_PORT` → suele mapear al 3000 del contenedor.
+- **CARP WebServices**: `CAWS_URL` / port `CAWS_PORT` (e.g. 8087).
+- **Keycloak**: public URL `KC_URL` (must match the **issuer** seen by clients and JWTs).
+- **Mailhog UI**: `MAILHOG_UI_PORT` (e.g. 8025).
+- **RabbitMQ management**: `RABBIT_MANAGEMENT_PORT` (e.g. 15672).
+- **Postgres CARP (host)**: `CARP_POSTGRES_PUBLIC_PORT` → container listens on `POSTGRES_PORT` (5432).
+- **Doctor BFF**: `DOCTOR_WEB_APP_BFF_PORT` → container `9090`.
+- **Portal**: `PORTAL_PORT` → usually maps to container port 3000.
 
-Prometheus/Grafana están en el perfil `production` del compose.
+Prometheus/Grafana are in the Compose `production` profile.
 
-## Red y volúmenes
+## Network and volumes
 
-- Red externa: `name: carp-${PROFILE}` (la crea `deployment.sh` si no existe).
-- Volúmenes externos con nombre `*-{PROFILE}`: creados en bucle en `deployment.sh` antes del `up`.
+- External network: `name: carp-${PROFILE}` (created by `deployment.sh` if it does not exist).
+- External volumes named `*-{PROFILE}`: created in a loop in `deployment.sh` before `up`.
 
-Para inspeccionar:
+To inspect:
 
 ```bash
 docker network ls | grep carp
 docker volume ls | grep -E 'postgres-|rabbitmq-'
 ```
 
-## Logs y depuración
+## Logs and debugging
 
-Proyecto Compose usado por el script: `-p gluconext-${PROFILE}`.
+Compose project used by the script: `-p gluconext-${PROFILE}`.
 
 ```bash
-docker compose -p "gluconext-${PROFILE}" logs -f <servicio>
+docker compose -p "gluconext-${PROFILE}" logs -f <service>
 ```
 
-Sustituye `<servicio>` por el nombre del servicio en `docker-compose.yml` (p. ej. `doctor-web-app-bff`, `data-api-composer`).
+Replace `<servicio>` with the service name in `docker-compose.yml` (e.g. `doctor-web-app-bff`, `data-api-composer`).
 
-## Base de datos (referencia)
+## Database (reference)
 
-- Usuario/contraseña: los definidos en `.env` (`ADMIN_USER` / `ADMIN_PASSWORD`) salvo init scripts específicos.
-- Bases creadas por scripts en `deployment/postgres/` (carp, keycloak, patientsdoctor, recommendation, mirroring, etc.).
-- Desde el host, el puerto de Postgres CARP es el **mapeado** (`CARP_POSTGRES_PUBLIC_PORT`), no siempre 5432.
+- Username/password: those defined in `.env` (`ADMIN_USER` / `ADMIN_PASSWORD`), except for specific init scripts.
+- Databases created by scripts in `deployment/postgres/` (carp, keycloak, patientsdoctor, recommendation, mirroring, etc.).
+- From the host, the CARP Postgres port is the **mapped** port (`CARP_POSTGRES_PUBLIC_PORT`), not always 5432.
 
-## Documentación por componente
+## Component documentation
 
-- BFF doctor: `api-services/backends-for-frontend/doctor-web-app-bff/README.md`
-- BFF paciente móvil: `api-services/backends-for-frontend/patient-mobile-app-bff/README.md`
-- Compositores: `api-services/api-composers/*/README.md`
+- Doctor BFF: `api-services/backends-for-frontend/doctor-web-app-bff/README.md`
+- Patient mobile BFF: `api-services/backends-for-frontend/patient-mobile-app-bff/README.md`
+- Composers: `api-services/api-composers/*/README.md`

@@ -1,52 +1,54 @@
+[English](README.md) · [Español](README.es.md)
+
 # recommendation
 
-Microservicio que **consume eventos analiticos** y genera recomendaciones de texto segun umbrales de glucosa predicha, almacenandolas en PostgreSQL para consulta posterior.
+Microservice that **consumes analytics events** and generates text recommendations based on predicted glucose thresholds, storing them in PostgreSQL for later retrieval.
 
-## Que hace
+## What it does
 
-1. Escucha RabbitMQ en `recommendation_queue` (routing key entrante `com.gluconext.analytics`).
-2. Valida el mensaje (`study_id`, `patient_id`, `predicted_value`, `analytic_id`).
-3. Genera recomendacion segun umbrales:
-   - `< 70`: recomendacion de glucosa baja.
-   - `> 180`: recomendacion de glucosa alta.
-3. Persiste la recomendacion en PostgreSQL.
-4. Expone API para consultar recomendaciones (ultima o historico) y endpoint de salud.
+1. Listens to RabbitMQ on `recommendation_queue` (incoming routing key `com.gluconext.analytics`).
+2. Validates the message (`study_id`, `patient_id`, `predicted_value`, `analytic_id`).
+3. Generates a recommendation according to these thresholds:
+   - `< 70`: low-glucose recommendation.
+   - `> 180`: high-glucose recommendation.
+3. Persists the recommendation in PostgreSQL.
+4. Provides an API to retrieve recommendations (latest or historical) and a health endpoint.
 
-## Conexiones y stack
+## Connections and stack
 
-| Componente | Uso |
+| Component | Usage |
 |------------|-----|
-| RabbitMQ | Consumo de eventos analiticos. |
-| PostgreSQL | Persistencia y consulta de recomendaciones. |
-| FastAPI/Uvicorn | API HTTP y lifecycle de la app. |
-| SQLAlchemy 2 + psycopg2 | Persistencia relacional. |
-| Pika | Cliente AMQP para consumo de cola. |
+| RabbitMQ | Consumption of analytics events. |
+| PostgreSQL | Recommendation persistence and retrieval. |
+| FastAPI/Uvicorn | HTTP API and application lifecycle. |
+| SQLAlchemy 2 + psycopg2 | Relational persistence. |
+| Pika | AMQP client for queue consumption. |
 
-## Variables de entorno
+## Environment variables
 
-### Base de datos
+### Database
 
-| Variable | Descripcion |
+| Variable | Description |
 |----------|-------------|
-| `DB_USER` | Usuario PostgreSQL |
-| `DB_PASSWORD` | Contrasena PostgreSQL |
-| `DB_HOST` | Host PostgreSQL |
-| `DB_PORT` | Puerto PostgreSQL |
-| `DB_NAME` | Nombre de base |
+| `DB_USER` | PostgreSQL user |
+| `DB_PASSWORD` | PostgreSQL password |
+| `DB_HOST` | PostgreSQL host |
+| `DB_PORT` | PostgreSQL port |
+| `DB_NAME` | Database name |
 
 ### RabbitMQ
 
-| Variable | Descripcion |
+| Variable | Description |
 |----------|-------------|
-| `RABBIT_HOST` | Host del broker |
-| `RABBIT_PORT` | Puerto AMQP |
-| `RABBIT_USER` | Usuario RabbitMQ |
-| `RABBIT_PASSWORD` | Contrasena RabbitMQ |
+| `RABBIT_HOST` | Broker host |
+| `RABBIT_PORT` | AMQP port |
+| `RABBIT_USER` | RabbitMQ user |
+| `RABBIT_PASSWORD` | RabbitMQ password |
 | `EXCHANGE_NAME` | Exchange topic (default: `gluconext.events`) |
-| `QUEUE_NAME` | Cola de consumo (default: `recommendation_queue`) |
-| `ROUTING_KEY_INCOMING` | Routing key de entrada (default: `com.gluconext.analytics`) |
+| `QUEUE_NAME` | Consumer queue (default: `recommendation_queue`) |
+| `ROUTING_KEY_INCOMING` | Incoming routing key (default: `com.gluconext.analytics`) |
 
-## Ejecucion local
+## Local execution
 
 ```bash
 cd recommendation
@@ -58,7 +60,7 @@ export RABBIT_HOST=... RABBIT_PORT=5672 RABBIT_USER=... RABBIT_PASSWORD=...
 python src/main.py
 ```
 
-Servidor HTTP por defecto: `http://0.0.0.0:6011`.
+Default HTTP server: `http://0.0.0.0:6011`.
 
 ## Docker
 
@@ -70,35 +72,35 @@ docker run --rm \
   recommendation
 ```
 
-## Comportamiento ante fallos
+## Failure behavior
 
-- Mensaje invalido (`ValidationError`): `nack` sin requeue.
-- Error de persistencia (`RecommendationStoreUnavailable`): `nack` sin requeue.
-- Error RabbitMQ (`MessagingUnavailable` / `AMQPError`): espera 5 segundos y reconecta.
-- Error inesperado en loop principal: se registra y se relanza.
+- Invalid message (`ValidationError`): `nack` without requeue.
+- Persistence error (`RecommendationStoreUnavailable`): `nack` without requeue.
+- RabbitMQ error (`MessagingUnavailable` / `AMQPError`): waits 5 seconds and reconnects.
+- Unexpected error in the main loop: is logged and re-raised.
 
-## API HTTP
+## HTTP API
 
-- `POST /api/recommendations-queries/latest`: devuelve la recomendacion mas reciente (`404` si no existe).
-- `POST /api/recommendations-queries`: devuelve listado historico (`404` si no hay datos).
+- `POST /api/recommendations-queries/latest`: returns the most recent recommendation (`404` if none exists).
+- `POST /api/recommendations-queries`: returns historical results (`404` if no data is found).
 
-## Formato de mensajes
+## Message format
 
-### Mensaje de entrada
+### Input message
 
-- Campos: `study_id`, `patient_id`, `predicted_value`, `analytic_id`.
+- Fields: `study_id`, `patient_id`, `predicted_value`, `analytic_id`.
 
-### Mensaje persistido
+### Persisted message
 
-- Se guarda un `RecommendationRecord` con `recommendation_text` calculado a partir de `predicted_value`.
+- Stores a `RecommendationRecord` with `recommendation_text` calculated from `predicted_value`.
 
-## Estructura del codigo (hexagonal)
+## Code structure (hexagonal)
 
-| Capa | Contenido |
+| Layer | Contents |
 |------|-----------|
-| `src/domain` | Modelo de recomendacion, contratos y excepciones. |
-| `src/application` | Servicio de negocio y casos de uso de procesamiento. |
-| `src/infrastructure/adapter/entry` | Endpoints FastAPI de consulta. |
-| `src/infrastructure/adapter/out/persistence` | Repositorio SQLAlchemy de recomendaciones. |
-| `src/infrastructure/adapter/out/rabbit` | Conexion de consumo RabbitMQ. |
-| `src/infrastructure/scheduler` | Loop de consumo y reintentos. |
+| `src/domain` | Recommendation model, contracts, and exceptions. |
+| `src/application` | Business service and processing use cases. |
+| `src/infrastructure/adapter/entry` | FastAPI query endpoints. |
+| `src/infrastructure/adapter/out/persistence` | SQLAlchemy recommendation repository. |
+| `src/infrastructure/adapter/out/rabbit` | RabbitMQ consumer connection. |
+| `src/infrastructure/scheduler` | Consumption loop and retries. |

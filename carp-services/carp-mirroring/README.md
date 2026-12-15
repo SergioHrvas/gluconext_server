@@ -1,72 +1,74 @@
+[English](README.md) · [Español](README.es.md)
+
 # carp-mirroring
 
-Microservicio que **sincroniza secuencias de datos del stream CARP** (PostgreSQL) hacia un **almacén de mirroring** y publica **eventos de medición** en **RabbitMQ**. El proceso se dispara de forma reactiva cuando la base CARP notifica cambios en la tabla `data_stream_sequence`.
+Microservice that **synchronizes data stream sequences from CARP** (PostgreSQL) to a **mirroring store** and publishes **measurement events** to **RabbitMQ**. The process is triggered reactively when the CARP database reports changes in the `data_stream_sequence` table.
 
-## Qué hace
+## What it does
 
-1. **Escucha** el canal PostgreSQL `data_stream_sequence_changes` (vía `LISTEN` / `NOTIFY`) sobre la base CARP.
-2. Tras cada notificación (o timeout del `select` de espera), **lee en lotes** las filas nuevas de `data_stream_sequence` con `id` mayor que el último procesado.
-3. Del JSON `snapshot` de cada fila extrae entradas en `measurements[]`, construye objetos de dominio y **publica** mensajes JSON en un exchange RabbitMQ de tipo **topic** (routing key = `data_type` normalizado; valores `unknown` en el extractor se omiten).
-4. **Persiste** las secuencias procesadas en la base de mirroring (tabla de secuencias reflejadas, con `ON CONFLICT DO NOTHING` por `sequence_id`) para no reprocesar ni duplicar.
+1. **Listens** on the PostgreSQL channel `data_stream_sequence_changes` (via `LISTEN` / `NOTIFY`) on the CARP database.
+2. After each notification (or timeout of the waiting `select`), **reads new rows in batches** from `data_stream_sequence` with an `id` greater than the last processed one.
+3. Extracts entries in `measurements[]` from each row's JSON `snapshot`, builds domain objects, and **publishes** JSON messages to a **topic** RabbitMQ exchange (routing key = normalized `data_type`; `unknown` values in the extractor are omitted).
+4. **Persists** the processed sequences in the mirroring database (mirrored sequences table, with `ON CONFLICT DO NOTHING` on `sequence_id`) to avoid reprocessing or duplicates.
 
-Así el mirroring actúa como **puente near-real-time** entre el almacén operativo CARP y consumidores downstream (colas/procesadores) sin sondeo constante agresivo a toda la tabla.
+This makes mirroring a **near-real-time bridge** between the CARP operational store and downstream consumers (queues/processors), without aggressive constant polling of the entire table.
 
-![Diagrama de secuencia Mirroring](./doc/diagram.png)
+![Mirroring sequence diagram](./doc/diagram.png)
 
-## Requisitos en PostgreSQL (CARP)
+## PostgreSQL requirements (CARP)
 
-Debe existir la infraestructura que emita `NOTIFY` en el canal esperado por el servicio:
+Infrastructure that emits `NOTIFY` on the channel expected by the service must exist:
 
-- Canal: **`data_stream_sequence_changes`** (el código ejecuta `LISTEN data_stream_sequence_changes`).
-- La tabla origen relevante es **`data_stream_sequence`**; los triggers o la lógica de aplicación que inserten/actualicen filas deben enviar `NOTIFY` coherente con ese canal para que el scheduler despierte.
+- Channel: **`data_stream_sequence_changes`** (the code executes `LISTEN data_stream_sequence_changes`).
+- The relevant source table is **`data_stream_sequence`**; triggers or application logic that insert/update rows must send a `NOTIFY` consistent with this channel so the scheduler wakes up.
 
-Sin esto el proceso seguiría vivo pero solo reaccionaría a los timeouts periódicos de espera, no a cada cambio inmediato.
+Without this, the process remains alive but only reacts to periodic waiting timeouts, not immediately to each change.
 
-## Conexiones y stack
+## Connections and stack
 
-| Componente | Uso |
+| Component | Use |
 |------------|-----|
-| **PostgreSQL CARP** | `LISTEN`, lectura de `data_stream_sequence` (joins con entidades de stream y participación para `study_id` / snapshot). |
-| **PostgreSQL mirroring** | Checkpoint: última `sequence_id` y copia de secuencias reflejadas. |
-| **RabbitMQ** | Publicación durable (`delivery_mode=2`) en exchange configurable (por defecto topic `gluconext.events`). |
+| **PostgreSQL CARP** | `LISTEN`, reads from `data_stream_sequence` (joins with stream and participation entities for `study_id` / snapshot). |
+| **PostgreSQL mirroring** | Checkpoint: latest `sequence_id` and copy of mirrored sequences. |
+| **RabbitMQ** | Durable publishing (`delivery_mode=2`) to a configurable exchange (default topic `gluconext.events`). |
 
-Implementación: **SQLAlchemy 2** (motores separados para CARP y mirroring), **psycopg2** para la sesión `LISTEN`, **Pika** para AMQP.
+Implementation: **SQLAlchemy 2** (separate engines for CARP and mirroring), **psycopg2** for the `LISTEN` session, **Pika** for AMQP.
 
-## Variables de entorno
+## Environment variables
 
-Las clases `CarpDatabaseConfig`, `MirroringDatabaseConfig` y `RabbitMQConfig` (pydantic-settings / `BaseSettings`) leen variables de entorno con los nombres de campo en mayúsculas (convención habitual).
+The `CarpDatabaseConfig`, `MirroringDatabaseConfig`, and `RabbitMQConfig` classes (pydantic-settings / `BaseSettings`) read environment variables using uppercase field names (the usual convention).
 
-### Base CARP (origen)
+### CARP database (source)
 
-| Variable | Descripción |
+| Variable | Description |
 |----------|-------------|
-| `DB_USER` | Usuario |
-| `DB_PASSWORD` | Contraseña |
+| `DB_USER` | User |
+| `DB_PASSWORD` | Password |
 | `DB_HOST` | Host |
-| `DB_PORT` | Puerto |
-| `DB_NAME` | Nombre de la base |
+| `DB_PORT` | Port |
+| `DB_NAME` | Database name |
 
-### Base mirroring (estado / copia)
+### Mirroring database (state / copy)
 
-| Variable | Descripción |
+| Variable | Description |
 |----------|-------------|
 | `MIRRORING_DB_HOST` | Host |
-| `MIRRORING_DB_PORT` | Puerto (por defecto `5432`) |
-| `MIRRORING_DB_NAME` | Base (por defecto `mirroring`) |
-| `MIRRORING_DB_USER` | Usuario |
-| `MIRRORING_DB_PASSWORD` | Contraseña |
+| `MIRRORING_DB_PORT` | Port (default `5432`) |
+| `MIRRORING_DB_NAME` | Database (default `mirroring`) |
+| `MIRRORING_DB_USER` | User |
+| `MIRRORING_DB_PASSWORD` | Password |
 
 ### RabbitMQ
 
-| Variable | Descripción |
+| Variable | Description |
 |----------|-------------|
-| `RABBIT_HOST` | Host del broker |
-| `RABBIT_PORT` | Puerto AMQP |
-| `RABBIT_USER` | Usuario |
-| `RABBIT_PASSWORD` | Contraseña |
-| `EXCHANGE_NAME` | Nombre del exchange topic (por defecto `gluconext.events`) |
+| `RABBIT_HOST` | Broker host |
+| `RABBIT_PORT` | AMQP port |
+| `RABBIT_USER` | User |
+| `RABBIT_PASSWORD` | Password |
+| `EXCHANGE_NAME` | Topic exchange name (default `gluconext.events`) |
 
-## Ejecución local
+## Local execution
 
 ```bash
 cd carp-mirroring
@@ -79,53 +81,53 @@ python src/main.py
 
 ## Docker
 
-El `Dockerfile` instala dependencias, copia `src/` y arranca `python src/main.py`. El **healthcheck** comprueba conectividad solo a la **base de mirroring** con las variables `MIRRORING_DB_*`.
+The `Dockerfile` installs dependencies, copies `src/`, and starts `python src/main.py`. The **healthcheck** checks connectivity only to the **mirroring database** using the `MIRRORING_DB_*` variables.
 
-Construcción y ejemplo de ejecución (ajusta variables):
+Build and example run (adjust variables):
 
 ```bash
 docker build -t carp-mirroring .
 docker run --rm -e DB_USER=... -e DB_PASSWORD=... ... carp-mirroring
 ```
 
-## Comportamiento ante fallos
+## Failure behavior
 
-En el bucle principal:
+In the main loop:
 
-- **CARP / LISTEN** (`SourcePostgresUnavailable`): se cierra la conexión de escucha, se espera 5 s y se reintenta.
-- **SQLAlchemy / mirroring o lectura CARP** (`MirroringStoreUnavailable`): espera 5 s.
-- **RabbitMQ** (`MessagingUnavailable`) u otros errores de infraestructura encapsulados (`MirrorInfrastructureError`): log y espera 5 s.
-- Errores no clasificados: se registran y **se relanzan** (no se enmascaran).
+- **CARP / LISTEN** (`SourcePostgresUnavailable`): the listening connection is closed, wait 5 s, and retry.
+- **SQLAlchemy / mirroring or CARP read** (`MirroringStoreUnavailable`): wait 5 s.
+- **RabbitMQ** (`MessagingUnavailable`) or other encapsulated infrastructure errors (`MirrorInfrastructureError`): log and wait 5 s.
+- Unclassified errors: they are logged and **re-raised** (not masked).
 
-Al salir, se cierran el proveedor de canal RabbitMQ y los pools de motores SQLAlchemy.
+On exit, the RabbitMQ channel provider and SQLAlchemy engine pools are closed.
 
-## Formato del mensaje publicado
+## Published message format
 
-Cada medición se serializa a JSON con campos como:
+Each measurement is serialized to JSON with fields such as:
 
 - `event_type`: `"MEASUREMENT_RECORDED"`
-- `data_type`, `patient_id`, `study_id`, `measured_at`, `source_id` (id de secuencia origen)
-- `event_id`: hash SHA-256 determinista a partir de `source_id`, `measured_at` y `data_type`
-- `payload`: diccionario de datos de la medición (como en el snapshot)
+- `data_type`, `patient_id`, `study_id`, `measured_at`, `source_id` (source sequence id)
+- `event_id`: deterministic SHA-256 hash based on `source_id`, `measured_at`, and `data_type`
+- `payload`: measurement data dictionary (as in the snapshot)
 
-La **routing key** es el `data_type` en minúsculas; si faltara, se usa `unknown`.
+The **routing key** is the lowercase `data_type`; if missing, `unknown` is used.
 
-## Estructura del código (hexagonal)
+## Code structure (hexagonal)
 
-| Capa | Contenido |
+| Layer | Contents |
 |------|-----------|
-| **`mirroring/domain/model`** | `DataSequence`, `Measurement` y otros modelos de dominio. |
-| **`mirroring/domain/repository`** | Contratos `IDataSequenceRepository` e `IMirroringRepository` (lectura de secuencias CARP y estado/copia en mirroring). |
-| **`mirroring/domain/services`** | Lógica de dominio pura, p. ej. `MeasurementExtractorService` (snapshot → mediciones). |
-| **`mirroring/domain/exceptions`** | Errores de dominio usados por el scheduler para reintentos y logging. |
-| **`mirroring/application/use_cases`** | `ExecuteMirrorDataUseCase`: orquesta repositorios, extrae mediciones y delega la publicación. |
-| **`mirroring/application/services`** | `MeasurementEventPublisherService`: contrato de aplicación para publicar lista de `Measurement` (implementado en infraestructura). |
-| **`mirroring/infrastructure/adapter/out/repository`** | `PostgresDataSequenceRepository`, `PostgresMirroringRepository` (SQLAlchemy sobre CARP y BD mirroring). |
-| **`mirroring/infrastructure/adapter/out/services`** | `RabbitMeasurementEventPublishService`: implementación RabbitMQ del publicador de mediciones. |
-| **`mirroring/infrastructure/adapter/out/rabbitmq`** | `rabbit_connection` (`connect`: abre `BlockingConnection`, canal con `confirm_delivery`, reintentos); `rabbit_channel_provider` (`RabbitChannelProvider`: mantiene conexión/canal y reconecta ante cierre). |
-| **`mirroring/infrastructure/adapter/out`** | Además: `config/` (`carp_database_config`, `mirroring_database_config`, `rabbitmq_config`), `entity/`, `mapper/`. |
-| **`mirroring/infrastructure/scheduler`** | `scheduler.run_mirroring()`: compone config, motores, repositorios, publicador y bucle principal; `postgres_notify` para conexión psycopg2, `LISTEN` y espera con `select`. |
+| **`mirroring/domain/model`** | `DataSequence`, `Measurement`, and other domain models. |
+| **`mirroring/domain/repository`** | `IDataSequenceRepository` and `IMirroringRepository` contracts (reading CARP sequences and mirroring state/copy). |
+| **`mirroring/domain/services`** | Pure domain logic, e.g. `MeasurementExtractorService` (snapshot → measurements). |
+| **`mirroring/domain/exceptions`** | Domain errors used by the scheduler for retries and logging. |
+| **`mirroring/application/use_cases`** | `ExecuteMirrorDataUseCase`: orchestrates repositories, extracts measurements, and delegates publishing. |
+| **`mirroring/application/services`** | `MeasurementEventPublisherService`: application contract for publishing a list of `Measurement` (implemented in infrastructure). |
+| **`mirroring/infrastructure/adapter/out/repository`** | `PostgresDataSequenceRepository`, `PostgresMirroringRepository` (SQLAlchemy on CARP and mirroring DB). |
+| **`mirroring/infrastructure/adapter/out/services`** | `RabbitMeasurementEventPublishService`: RabbitMQ implementation of the measurement publisher. |
+| **`mirroring/infrastructure/adapter/out/rabbitmq`** | `rabbit_connection` (`connect`: opens `BlockingConnection`, channel with `confirm_delivery`, retries); `rabbit_channel_provider` (`RabbitChannelProvider`: maintains connection/channel and reconnects on closure). |
+| **`mirroring/infrastructure/adapter/out`** | Also: `config/` (`carp_database_config`, `mirroring_database_config`, `rabbitmq_config`), `entity/`, `mapper/`. |
+| **`mirroring/infrastructure/scheduler`** | `scheduler.run_mirroring()`: assembles config, engines, repositories, publisher, and main loop; `postgres_notify` for the psycopg2 connection, `LISTEN`, and waiting with `select`. |
 
-El punto de entrada es `src/main.py`, que invoca `run_mirroring()`.
+The entry point is `src/main.py`, which invokes `run_mirroring()`.
 
-Para el SQL de joins en la base de datos de carp, revisa `mirroring/infrastructure/adapter/out/repository/postgres_data_sequence_repository.py`; el esquema ORM está en `mirroring/infrastructure/adapter/out/entity/`.
+For the SQL joins against the carp database, see `mirroring/infrastructure/adapter/out/repository/postgres_data_sequence_repository.py`; the ORM schema is in `mirroring/infrastructure/adapter/out/entity/`.
