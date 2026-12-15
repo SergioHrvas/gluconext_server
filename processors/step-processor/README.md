@@ -1,50 +1,52 @@
+[English](README.md) · [Español](README.es.md)
+
 # step-processor
 
-Microservicio que **consume eventos de pasos**, los **persiste** en PostgreSQL y publica eventos de **pasos procesados** para consumo downstream.
+Microservice that **consumes step events**, **persists** them in PostgreSQL, and publishes **processed step** events for downstream consumption.
 
-## Que hace
+## What it does
 
-1. Escucha RabbitMQ en `step_processing_queue` (routing key esperada `dk.cachet.carp.stepcount`).
-2. Valida cada mensaje (`StepMessageDto`) y mapea `payload.steps` / `payload.unit` al modelo de dominio.
-3. Persiste el registro de pasos en PostgreSQL.
-4. Si la insercion es exitosa, publica evento procesado con routing key `com.gluconext.step.processed`.
+1. Listens to RabbitMQ on `step_processing_queue` (expected routing key `dk.cachet.carp.stepcount`).
+2. Validates each message (`StepMessageDto`) and maps `payload.steps` / `payload.unit` to the domain model.
+3. Persists the step record in PostgreSQL.
+4. If insertion succeeds, publishes a processed event with routing key `com.gluconext.step.processed`.
 
-## Conexiones y stack
+## Connections and stack
 
-| Componente | Uso |
+| Component | Usage |
 |------------|-----|
-| PostgreSQL | Persistencia y consultas de pasos procesados. |
-| RabbitMQ | Consumo de eventos entrantes y publicacion de eventos procesados. |
-| FastAPI/Uvicorn | API HTTP del servicio. |
-| SQLAlchemy 2 + psycopg2 | Persistencia relacional. |
-| Pika | Integracion AMQP. |
+| PostgreSQL | Processed step persistence and queries. |
+| RabbitMQ | Consumption of incoming events and publication of processed events. |
+| FastAPI/Uvicorn | Service HTTP API. |
+| SQLAlchemy 2 + psycopg2 | Relational persistence. |
+| Pika | AMQP integration. |
 
-## Variables de entorno
+## Environment variables
 
-### Base de datos
+### Database
 
-| Variable | Descripcion |
+| Variable | Description |
 |----------|-------------|
-| `DB_USER` | Usuario PostgreSQL |
-| `DB_PASSWORD` | Contrasena PostgreSQL |
-| `DB_HOST` | Host PostgreSQL |
-| `DB_PORT` | Puerto PostgreSQL |
-| `DB_NAME` | Nombre de base |
+| `DB_USER` | PostgreSQL user |
+| `DB_PASSWORD` | PostgreSQL password |
+| `DB_HOST` | PostgreSQL host |
+| `DB_PORT` | PostgreSQL port |
+| `DB_NAME` | Database name |
 
 ### RabbitMQ
 
-| Variable | Descripcion |
+| Variable | Description |
 |----------|-------------|
-| `RABBIT_HOST` | Host del broker |
-| `RABBIT_PORT` | Puerto AMQP |
-| `RABBIT_USER` | Usuario RabbitMQ |
-| `RABBIT_PASSWORD` | Contrasena RabbitMQ |
+| `RABBIT_HOST` | Broker host |
+| `RABBIT_PORT` | AMQP port |
+| `RABBIT_USER` | RabbitMQ user |
+| `RABBIT_PASSWORD` | RabbitMQ password |
 | `EXCHANGE_NAME` | Exchange topic (default: `gluconext.events`) |
-| `QUEUE_NAME` | Cola de consumo (default: `step_processing_queue`) |
-| `ROUTING_KEY_INCOMING` | Routing key de entrada (default: `dk.cachet.carp.stepcount`) |
-| `ROUTING_KEY_OUTGOING` | Routing key de salida (default: `com.gluconext.step.processed`) |
+| `QUEUE_NAME` | Consumer queue (default: `step_processing_queue`) |
+| `ROUTING_KEY_INCOMING` | Incoming routing key (default: `dk.cachet.carp.stepcount`) |
+| `ROUTING_KEY_OUTGOING` | Outgoing routing key (default: `com.gluconext.step.processed`) |
 
-## Ejecucion local
+## Local execution
 
 ```bash
 cd processors/step-processor
@@ -56,7 +58,7 @@ export RABBIT_HOST=... RABBIT_PORT=5672 RABBIT_USER=... RABBIT_PASSWORD=...
 python src/main.py
 ```
 
-Servidor HTTP por defecto: `http://0.0.0.0:6020`.
+Default HTTP server: `http://0.0.0.0:6020`.
 
 ## Docker
 
@@ -68,35 +70,35 @@ docker run --rm \
   step-processor
 ```
 
-## Comportamiento ante fallos
+## Failure behavior
 
-- Mensaje invalido (`ValidationError`): `nack` sin requeue.
-- Error de persistencia (`StepStoreUnavailable`): `nack` sin requeue.
-- Error RabbitMQ (`MessagingUnavailable` / `AMQPError`): espera 5 segundos y reconecta.
-- Error inesperado en loop principal: se registra y se relanza.
+- Invalid message (`ValidationError`): `nack` without requeue.
+- Persistence error (`StepStoreUnavailable`): `nack` without requeue.
+- RabbitMQ error (`MessagingUnavailable` / `AMQPError`): waits 5 seconds and reconnects.
+- Unexpected error in the main loop: is logged and re-raised.
 
-## API HTTP
+## HTTP API
 
-- `POST /api/data`: consulta registros de pasos procesados por criterios.
+- `POST /api/data`: queries processed step records by criteria.
 
-## Formato de mensajes
+## Message format
 
-### Mensaje de entrada
+### Input message
 
-- Campos relevantes: `patient_id`, `study_id`, `measured_at`, `payload.steps`, `payload.unit`.
+- Relevant fields: `patient_id`, `study_id`, `measured_at`, `payload.steps`, `payload.unit`.
 
-### Mensaje publicado
+### Published message
 
-- Se publica `step_record` en JSON.
+- Publishes `step_record` as JSON.
 - Exchange: `gluconext.events`.
 - Routing key: `com.gluconext.step.processed`.
 
-## Estructura del codigo (hexagonal)
+## Code structure (hexagonal)
 
-| Capa | Contenido |
+| Layer | Contents |
 |------|-----------|
-| `src/domain` | Modelos de pasos, contratos de repositorio y excepciones. |
-| `src/application` | DTOs, mappers, servicios y casos de uso. |
-| `src/infrastructure/adapter/entry` | Endpoints FastAPI y mapeo request/response. |
-| `src/infrastructure/adapter/out` | Configuracion, persistencia SQLAlchemy y RabbitMQ. |
-| `src/infrastructure/scheduler` | Consumo continuo de cola de pasos con reintentos. |
+| `src/domain` | Step models, repository contracts, and exceptions. |
+| `src/application` | DTOs, mappers, services, and use cases. |
+| `src/infrastructure/adapter/entry` | FastAPI endpoints and request/response mapping. |
+| `src/infrastructure/adapter/out` | Configuration, SQLAlchemy persistence, and RabbitMQ. |
+| `src/infrastructure/scheduler` | Continuous step queue consumption with retries. |

@@ -1,6 +1,8 @@
+[English](README.md) · [Español](README.es.md)
+
 # data-api-composer
 
-Servicio Spring Boot que agrega datos provenientes de distintos processors y responde en un unico payload.
+Spring Boot service that aggregates data from different processors and responds with a single payload.
 
 ## Stack
 
@@ -8,11 +10,11 @@ Servicio Spring Boot que agrega datos provenientes de distintos processors y res
 - Spring Boot 4
 - Maven Wrapper (`./mvnw`)
 
-## Endpoint principal
+## Main endpoint
 
-- Metodo: `POST`
+- Method: `POST`
 - Path: `/api/data-queries`
-- Puerto HTTP: variable de entorno **`DATA_API_COMPOSER_PORT`** (Spring `server.port=${DATA_API_COMPOSER_PORT}`). En el stack del monorepo suele ser **6010**; al ejecutar en local exporta el puerto que uses.
+- HTTP port: environment variable **`DATA_API_COMPOSER_PORT`** (Spring `server.port=${DATA_API_COMPOSER_PORT}`). In the monorepo stack it is usually **6010**; when running locally, export the port you use.
 
 ### Request
 
@@ -26,14 +28,14 @@ Servicio Spring Boot que agrega datos provenientes de distintos processors y res
 }
 ```
 
-Campos:
+Fields:
 
-- `patientId`: identificador del paciente.
-- `studyId`: identificador del estudio.
-- `startDate` y `endDate`: rango temporal (ISO-8601).
-- `dataTypes`: tipos de datos a consultar. Puede incluir `all`.
+- `patientId`: patient identifier.
+- `studyId`: study identifier.
+- `startDate` and `endDate`: time range (ISO-8601).
+- `dataTypes`: data types to query. Can include `all`.
 
-Tipos configurados por defecto:
+Default configured types:
 
 - `glucose`
 - `step`
@@ -58,19 +60,19 @@ Tipos configurados por defecto:
 }
 ```
 
-`data` contiene la concatenacion de respuestas de los processors llamados.
+`data` contains the concatenation of responses from the processors called.
 
-## Configuracion de processors
+## Processor configuration
 
-Archivo: `src/main/resources/application.properties`
+File: `src/main/resources/application.properties`
 
-Propiedades base:
+Base properties:
 
 - `apidata.processors[n].datatype`
 - `apidata.processors[n].baseurl`
 - `apidata.processors[n].datapath`
 
-Ejemplo:
+Example:
 
 ```properties
 apidata.processors[0].datatype=glucose
@@ -78,7 +80,7 @@ apidata.processors[0].baseurl=http://glucose-processor:6010
 apidata.processors[0].datapath=/api/data
 ```
 
-## Ejecucion local
+## Local execution
 
 ```bash
 export DATA_API_COMPOSER_PORT=6010
@@ -91,19 +93,19 @@ export DATA_API_COMPOSER_PORT=6010
 ./mvnw test
 ```
 
-## Uso con Docker Compose del monorepo
+## Use with the monorepo Docker Compose
 
-El proyecto Compose usa perfil de proyecto y perfil de servicios definidos en tu `.env`. Lo habitual es usar el script que crea red y volúmenes:
+The Compose project uses a project profile and service profile defined in your `.env`. The usual approach is to use the script that creates the network and volumes:
 
 ```bash
 cd infrastructure
 ./deployment.sh
 ```
 
-O, si ya tienes red `carp-${PROFILE}` y variables cargadas:
+Or, if you already have the `carp-${PROFILE}` network and the variables are loaded:
 
 ```bash
 docker compose --profile "${PROFILE}" -p "gluconext-${PROFILE}" up -d data-api-composer
 ```
 
-El servicio recibe `DATA_API_COMPOSER_PORT` desde el compose (ver `infrastructure/docker-compose.yml`).
+The service receives `DATA_API_COMPOSER_PORT` from Compose (see `infrastructure/docker-compose.yml`).

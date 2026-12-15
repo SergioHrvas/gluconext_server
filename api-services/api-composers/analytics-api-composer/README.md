@@ -1,6 +1,8 @@
+[English](README.md) · [Español](README.es.md)
+
 # analytics-api-composer
 
-Servicio Spring Boot que agrega resultados de analytics provenientes de multiples microservicios en una sola respuesta.
+Spring Boot service that aggregates analytics results from multiple microservices into a single response.
 
 ## Stack
 
@@ -8,11 +10,11 @@ Servicio Spring Boot que agrega resultados de analytics provenientes de multiple
 - Spring Boot 4
 - Maven Wrapper (`./mvnw`)
 
-## Endpoint principal
+## Main endpoint
 
-- Metodo: `POST`
+- Method: `POST`
 - Path: `/api/analytics-queries`
-- Puerto HTTP: **`ANALYTICS_API_COMPOSER_PORT`** (`server.port=${ANALYTICS_API_COMPOSER_PORT}`). En el stack del monorepo suele ser **6020**.
+- HTTP port: **`ANALYTICS_API_COMPOSER_PORT`** (`server.port=${ANALYTICS_API_COMPOSER_PORT}`). In the monorepo stack it is usually **6020**.
 
 ### Request
 
@@ -26,14 +28,14 @@ Servicio Spring Boot que agrega resultados de analytics provenientes de multiple
 }
 ```
 
-Campos:
+Fields:
 
-- `patientId`: identificador del paciente.
-- `studyId`: identificador del estudio.
-- `startDate` y `endDate`: rango temporal (ISO-8601).
-- `analyticsTypes`: analytics a consultar. Si se omite, se interpreta como `all`.
+- `patientId`: patient identifier.
+- `studyId`: study identifier.
+- `startDate` and `endDate`: time range (ISO-8601).
+- `analyticsTypes`: analytics to query. If omitted, it is interpreted as `all`.
 
-Tipos configurados por defecto:
+Default configured types:
 
 - `glucose_mean`
 - `glucose_weight_linear`
@@ -54,25 +56,25 @@ Tipos configurados por defecto:
 }
 ```
 
-`analytics` contiene la union de resultados devueltos por los microservicios seleccionados.
+`analytics` contains the union of results returned by the selected microservices.
 
-## Manejo de errores
+## Error handling
 
-- Si un processor individual falla, el servicio intenta continuar con el resto.
-- Si todos fallan y no hay datos, retorna `analytics: []`.
-- Si un processor responde `404`, se ignora y continua el flujo.
+- If an individual processor fails, the service tries to continue with the rest.
+- If all fail and there is no data, it returns `analytics: []`.
+- If a processor responds with `404`, it is ignored and the flow continues.
 
-## Configuracion de processors
+## Processor configuration
 
-Archivo: `src/main/resources/application.properties`
+File: `src/main/resources/application.properties`
 
-Propiedades base:
+Base properties:
 
 - `apianalytics.processors[n].datatype`
 - `apianalytics.processors[n].baseurl`
 - `apianalytics.processors[n].datapath`
 
-Ejemplo:
+Example:
 
 ```properties
 apianalytics.processors[0].datatype=glucose_mean
@@ -80,7 +82,7 @@ apianalytics.processors[0].baseurl=http://glucose-mean-analytics:6010
 apianalytics.processors[0].datapath=/api/analytics-queries
 ```
 
-## Ejecucion local
+## Local execution
 
 ```bash
 export ANALYTICS_API_COMPOSER_PORT=6020
@@ -93,6 +95,6 @@ export ANALYTICS_API_COMPOSER_PORT=6020
 ./mvnw test
 ```
 
-## Uso con Docker Compose del monorepo
+## Use with the monorepo Docker Compose
 
-Ver `data-api-composer`: usar `./deployment.sh` desde `infrastructure/` o el mismo patrón `docker compose --profile "${PROFILE}" -p "gluconext-${PROFILE}" up -d analytics-api-composer`. El servicio recibe `ANALYTICS_API_COMPOSER_PORT` desde el compose.
+See `data-api-composer`: use `./deployment.sh` from `infrastructure/` or the same pattern `docker compose --profile "${PROFILE}" -p "gluconext-${PROFILE}" up -d analytics-api-composer`. The service receives `ANALYTICS_API_COMPOSER_PORT` from Compose.

@@ -1,38 +1,40 @@
+[English](README.md) · [Español](README.es.md)
+
 # patient-mobile-app-bff
 
-Backend for Frontend (BFF) para la **app movil del paciente**. Expone `POST /api/patient-dashboard` que combina en paralelo datos, analiticas y ultima recomendacion usando el `sub` del JWT como `patientId`. Autenticacion OAuth2 (Keycloak).
+Backend for Frontend (BFF) for the **patient's mobile app**. Exposes `POST /api/patient-dashboard`, which combines data, analytics, and the latest recommendation in parallel using the JWT `sub` as `patientId`. OAuth2 authentication (Keycloak).
 
-## Que hace
+## What it does
 
-1. Valida JWT Bearer (resource server OAuth2).
-2. `POST /api/patient-dashboard`: llama en paralelo a Data API Composer, Analytics API Composer y al microservicio de recomendaciones.
-3. Respuesta con claves `data`, `analytics`, `latestRecommendation` (puede ser `null` si no hay recomendacion).
+1. Validates JWT Bearer (resource server OAuth2).
+2. `POST /api/patient-dashboard`: calls Data API Composer, Analytics API Composer, and the recommendations microservice in parallel.
+3. Responds with the keys `data`, `analytics`, `latestRecommendation` (may be `null` if there is no recommendation).
 
-## Conexiones
+## Connections
 
-| Componente | Variables tipicas |
+| Component | Typical variables |
 |-------------|-------------------|
 | Data API Composer | `DATA_API_COMPOSER_HOST`, `DATA_API_COMPOSER_PORT` |
 | Analytics API Composer | `ANALYTICS_API_COMPOSER_HOST`, `ANALYTICS_API_COMPOSER_PORT` |
-| Recomendaciones | `RECOMMENDATION_HOST`, `RECOMMENDATION_PORT` |
+| Recommendations | `RECOMMENDATION_HOST`, `RECOMMENDATION_PORT` |
 | Keycloak | `KEYCLOAK_URL`, `KEYCLOAK_REALM` |
 
-Las URLs base se construyen en `application.properties` como `http://host:puerto`.
+Base URLs are built in `application.properties` as `http://host:puerto`.
 
-## Variables de entorno
+## Environment variables
 
-| Variable | Descripcion |
+| Variable | Description |
 |----------|-------------|
-| `SERVER_PORT` | Puerto del BFF (default `9090` en `application.properties`). |
-| `DATA_API_COMPOSER_HOST`, `DATA_API_COMPOSER_PORT` | Compositor de datos. |
-| `ANALYTICS_API_COMPOSER_HOST`, `ANALYTICS_API_COMPOSER_PORT` | Compositor de analiticas. |
-| `RECOMMENDATION_HOST`, `RECOMMENDATION_PORT` | Servicio de recomendaciones (Python, puerto interno habitual `6011`). |
-| `KEYCLOAK_URL` | URL base del servidor Keycloak para issuer y JWK. |
-| `KEYCLOAK_REALM` | Realm OIDC (p. ej. `Carp`). |
+| `SERVER_PORT` | BFF port (default `9090` in `application.properties`). |
+| `DATA_API_COMPOSER_HOST`, `DATA_API_COMPOSER_PORT` | Data composer. |
+| `ANALYTICS_API_COMPOSER_HOST`, `ANALYTICS_API_COMPOSER_PORT` | Analytics composer. |
+| `RECOMMENDATION_HOST`, `RECOMMENDATION_PORT` | Recommendations service (Python, usual internal port `6011`). |
+| `KEYCLOAK_URL` | Keycloak server base URL for issuer and JWK. |
+| `KEYCLOAK_REALM` | OIDC realm (e.g. `Carp`). |
 
-Propiedades Spring equivalentes: `data.api.composer.url`, `analytics.api.composer.url`, `recommendation.microservice.url`, y las dos propiedades OAuth2 resource server para JWT.
+Equivalent Spring properties: `data.api.composer.url`, `analytics.api.composer.url`, `recommendation.microservice.url`, and the two OAuth2 resource server properties for JWT.
 
-## Ejecucion local
+## Local execution
 
 ```bash
 cd api-services/backends-for-frontend/patient-mobile-app-bff
@@ -46,7 +48,7 @@ export KEYCLOAK_REALM=Carp
 mvn spring-boot:run
 ```
 
-Por defecto el BFF escucha en **9090** (`server.port`).
+By default the BFF listens on **9090** (`server.port`).
 
 ## Docker (manual)
 
@@ -64,13 +66,13 @@ docker run --rm -p 9090:9090 \
   patient-mobile-app-bff
 ```
 
-En el monorepo suele usarse el servicio definido en `infrastructure/docker-compose.yml`, que ya pasa estas variables desde el `.env`.
+In the monorepo, the service defined in `infrastructure/docker-compose.yml` is usually used; it already passes these variables from `.env`.
 
 ## API
 
-- `POST /api/patient-dashboard`: cabecera `Authorization: Bearer <JWT>`.
+- `POST /api/patient-dashboard`: `Authorization: Bearer <JWT>` header
 
-Ejemplo de cuerpo:
+Example request body:
 
 ```json
 {
